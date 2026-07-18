@@ -10,7 +10,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F2B500'/%3E%3Ctext x='32' y='45' font-family='Arial' font-size='33' font-weight='bold' text-anchor='middle' fill='%2315130a'%3ESC%3C/text%3E%3C/svg%3E" />
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Saira:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap');
-  :root{--ink:#0E1311;--panel:#161D1A;--panel2:#1B2421;--chalk:#EAEFEA;--muted:#8A9590;--faint:#5C6863;--line:#283330;--line2:#324039;--live:#E2483D;--go:#4FB477;--warn:#F2A341;
+  :root{--ink:#0E1311;--panel:#161D1A;--panel2:#1B2421;--chalk:#EAEFEA;--muted:#8A9590;--faint:#7E8B85;--line:#283330;--line2:#324039;--live:#E2483D;--go:#4FB477;--warn:#F2A341;
     --accent:#F2B500;--accent-soft:rgba(242,181,0,.14);--accent-line:rgba(242,181,0,.4);
     --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;--disp:'Saira Condensed',system-ui,sans-serif;--body:'Saira',system-ui,sans-serif;}
   *{box-sizing:border-box} html,body{margin:0}
@@ -539,6 +539,8 @@
   /* ===== v14: talk-first input (hero talk button, enter-style fill) ===== */
   .talkzone{display:flex;flex-direction:column;align-items:center;gap:9px;margin:2px 0 4px}
   .talkzone .talk{width:100%;max-width:540px;min-height:76px;justify-content:center;font-size:23px;letter-spacing:.07em;border:0;border-radius:16px;background:linear-gradient(150deg,#FFD84F,#F2B500 60%,#E2A800);color:#15130a;box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 12px 28px -10px rgba(242,181,0,.55);cursor:pointer}
+  .talkzone .talk.novoice,.swtalkzone .swrec.novoice{background:var(--panel);color:var(--muted);border:1.5px dashed var(--line2);box-shadow:none}
+  .talkzone .talk.novoice .dot,.swtalkzone .swrec.novoice .dot{background:var(--faint)}
   .talkzone .talk .dot{width:14px;height:14px;background:#15130a;opacity:.55}
   .talkzone .talk:hover{filter:brightness(1.06);border:0}
   .talkzone .talk.live{background:var(--panel);color:var(--chalk);box-shadow:0 0 0 2px var(--live),0 0 30px -4px rgba(226,72,61,.55)}
@@ -1394,12 +1396,14 @@ function restoreFilm(){}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let recog=null;
 let voiceBuf='';function activeLiveEl(){return (swipeOn&&$('swLive'))?$('swLive'):$('talkLive');}function clearVoiceUI(){voiceBuf='';const a=$('talkLive');if(a)a.textContent='';const b=$('swLive');if(b)b.textContent='';}
 const CapSR=(window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.SpeechRecognition)||null;
+function micAvailable(){return !!(SR||CapSR);}
 let finishTimer=null;
 function finishVoice(){if(parsing){setTimeout(finishVoice,500);return;}const t=voiceBuf.trim();if(!t)return;voiceBuf='';const _lv=activeLiveEl();if(_lv)_lv.textContent='';activeUtterEl().value=t;logCurrent();}
 if(SR){recog=new SR();recog.lang='en-US';recog.interimResults=true;recog.continuous=false;recog.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;voiceBuf=t.trim();const _lv=activeLiveEl();if(_lv)_lv.textContent=voiceBuf;};
   recog.onend=()=>{if(listening){listening=false;setMic(false);}if(finishTimer){clearTimeout(finishTimer);finishTimer=null;}finishVoice();};
   recog.onerror=ev=>{listening=false;setMic(false);if(ev.error==='not-allowed'||ev.error==='service-not-allowed')setStatus('Mic blocked here. Use OS dictation \u2014 click the box, then <b>Win + H</b> / <b>double-tap Fn</b>.',true);};}
-function setMic(on){listening=on;$('talk').classList.toggle('live',on);$('talktext').textContent=on?'Listening\u2026 tap to stop':'Start talking';const sr=$('swRec');if(sr){sr.classList.toggle('live',on);const l=sr.querySelector('.swreclbl');if(l)l.textContent=on?'Listening\u2026':'Record';}}
+function setMic(on){listening=on;$('talk').classList.toggle('live',on);$('talk').classList.toggle('novoice',!on&&!micAvailable());$('talktext').textContent=on?'Listening\u2026 tap to stop':(micAvailable()?'Start talking':'Tap here to type instead');const sr=$('swRec');if(sr){sr.classList.toggle('live',on);sr.classList.toggle('novoice',!on&&!micAvailable());const l=sr.querySelector('.swreclbl');if(l)l.textContent=on?'Listening\u2026':(micAvailable()?'Talk':'Type instead');}}
+if(!micAvailable())setMic(false);
 function _capBegin(){try{CapSR.removeAllListeners&&CapSR.removeAllListeners();}catch(e){}
   try{CapSR.addListener('partialResults',d=>{const t=(d&&d.matches&&d.matches[0])||'';if(t){voiceBuf=t;const _lv=activeLiveEl();if(_lv)_lv.textContent=t;}});}catch(e){}
   CapSR.start({language:'en-US',maxResults:1,partialResults:true,popup:false}).then(r=>{const t=(r&&r.matches&&r.matches[0])||'';if(t)voiceBuf=t;if(listening)setMic(false);if(finishTimer){clearTimeout(finishTimer);finishTimer=null;}finishVoice();}).catch(()=>{setMic(false);});}
@@ -1767,7 +1771,7 @@ function renderSwipe(){const box=$('swipeView');if(!box)return;const g=G(),m=M()
   const me=META[active],gnm=(g.name||g.source||'');const title=me.pre+' \u00b7 '+me.label+(gnm?' \u2014 '+gnm:'');
   let html='<div class="swhead"><div class="swheadrow"><button class="swexit" id="swExit">\u2190 All plays</button><div class="swtitle">'+esc(title)+'</div><div class="swcount">Play <b class="swpop">'+(g.cursor+1)+'</b> / '+n+'</div></div>'+swOdkBar(g,m)+'</div>';
   html+='<div class="swcardwrap"><div class="swcard '+(g.cursor%2?'alt-b':'alt-a')+' '+(swipeAnim==='left'?'swin-l':swipeAnim==='right'?'swin-r':'swin')+'">';
-  html+='<div class="swtalkzone"><button class="swrec'+(listening?' live':'')+'" id="swRec"><span class="dot"></span><span class="swreclbl">'+(listening?'Listening\u2026 tap to stop':'Talk')+'</span></button><div class="swlive" id="swLive"></div><div class="swtypebar"><span class="orlab">or type it</span><div class="swentry"><input id="swUtter" placeholder="Type the play\u2026" autocomplete="off"/><button id="swFill" title="Fill play">&#9166;</button></div></div><label class="hands"><input type="checkbox" id="swAutoAdv"'+(curSettings().swipeAutoAdvance!==false?' checked':'')+'/> Auto-advance to next card after recording</label></div>';
+  html+='<div class="swtalkzone"><button class="swrec'+(listening?' live':'')+(!listening&&!micAvailable()?' novoice':'')+'" id="swRec"><span class="dot"></span><span class="swreclbl">'+(listening?'Listening\u2026 tap to stop':(micAvailable()?'Talk':'Type instead'))+'</span></button><div class="swlive" id="swLive"></div><div class="swtypebar"><span class="orlab">or type it</span><div class="swentry"><input id="swUtter" placeholder="Type the play\u2026" autocomplete="off"/><button id="swFill" title="Fill play">&#9166;</button></div></div><label class="hands"><input type="checkbox" id="swAutoAdv"'+(curSettings().swipeAutoAdvance!==false?' checked':'')+'/> Auto-advance to next card after recording</label></div>';
   const _gc=gameCols(g,m);html+='<div class="swfields">'+_gc.map(c=>swField(m,c,p)).join('')+'</div>';html+=swAddBar(g,m);
   if(p[UNREC]&&String(p[UNREC]).trim())html+=swUnrec(m,p);
   html+='</div></div>';
