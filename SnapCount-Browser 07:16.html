@@ -112,6 +112,10 @@
   .databar button{font-family:var(--mono);font-size:12px;border:1px solid var(--line2);background:transparent;color:var(--muted);border-radius:8px;padding:7px 12px;cursor:pointer}
   .databar button:hover{border-color:var(--accent);color:var(--accent)}
   .databar #backupStatus{margin-left:2px}
+  .hsyncbadge{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;padding:3px 9px;border-radius:20px;border:1px solid var(--line2)}
+  .hsyncbadge .hd{width:7px;height:7px;border-radius:50%;background:var(--faint)}
+  .hsyncbadge.waiting{color:var(--warn);border-color:var(--warn)} .hsyncbadge.waiting .hd{background:var(--warn)}
+  .hsyncbadge.live{color:var(--go);border-color:var(--go)} .hsyncbadge.live .hd{background:var(--go);animation:pulse 1.4s infinite}
   #backupPanel{margin-top:8px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:6px;max-width:440px;font-family:var(--mono);font-size:12px}
   #backupPanel .brow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 8px;border-bottom:1px solid var(--line)}
   #backupPanel .brow:last-child{border-bottom:0}
@@ -722,6 +726,7 @@
     <button id="btnFolder" style="display:none">Open data folder</button>
     <span id="backupStatus"></span>
     <span id="syncBadge"></span>
+    <span id="hudlSyncBadge" class="hsyncbadge" style="display:none"></span>
   </div>
   <div id="backupPanel" style="display:none"></div>
   <div id="syncPanel" style="display:none"></div>
@@ -948,7 +953,7 @@ const SEED_VOCAB={off_self:`# OUR offense's names\n2x2 / two by two / deuce -> D
 function freshP(){const o={};Object.keys(META).forEach(k=>{o[k]={master:{uploaded:false,columns:[],known:{},numeric:{},obj:{},source:''},vocab:SEED_VOCAB[k],games:[],ag:-1};});return o;}
 function newGame(week,name){return{week:+week||1,name:name||'Game',source:'',uploaded:false,plays:[],cursor:0,film:null};}
 let coaches={},activeCoach=null;let P,side,active,lastSub,listening=false,parsing=false,uploadTarget='master';
-function defaultSettings(){return{defaultMode:'last',handsfree:false,cloudBooster:false,aiAssist:true,confirmExport:false,contrast:false,autoDD:true,carryForward:false,soundAlike:true,datasetOnly:true,lockStructure:true,theme:'chalk',swipeAutoAdvance:true};}
+function defaultSettings(){return{defaultMode:'last',handsfree:false,cloudBooster:false,aiAssist:true,confirmExport:false,contrast:false,autoDD:true,carryForward:false,soundAlike:true,datasetOnly:true,lockStructure:true,theme:'chalk',swipeAutoAdvance:true,hudlSync:false};}
 function newCoach(name){const id='c'+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);coaches[id]={name:name||'New Coach',P:freshP(),side:'offense',active:'off_self',lastSub:{offense:'off_self',defense:'def_self'},settings:defaultSettings(),tutorialSeen:false};return id;}
 function loadCoach(id){if(!coaches[id])return;activeCoach=id;const c=coaches[id];P=c.P;side=c.side;active=c.active;lastSub=c.lastSub;}
 function syncCoach(){const c=coaches[activeCoach];if(c){c.side=side;c.active=active;c.lastSub=lastSub;}}
@@ -1498,7 +1503,25 @@ function showWelcome(){const w=$('welcome');if(w)w.style.display='flex';}
 
 /* ---- per-coach settings ---- */
 function curSettings(){const c=coaches[activeCoach];if(!c)return defaultSettings();if(!c.settings)c.settings=defaultSettings();return c.settings;}
-function applySettings(){const s=curSettings();document.body.classList.toggle('contrast',!!s.contrast);document.body.classList.toggle('theme-day',s.theme==='day');const hf=$('handsfree');if(hf)hf.checked=!!s.handsfree;const tb=$('themeQuick');if(tb)tb.textContent=s.theme==='day'?'\u263e Night':'\u2600 Day';}
+function applySettings(){const s=curSettings();document.body.classList.toggle('contrast',!!s.contrast);document.body.classList.toggle('theme-day',s.theme==='day');const hf=$('handsfree');if(hf)hf.checked=!!s.handsfree;const tb=$('themeQuick');if(tb)tb.textContent=s.theme==='day'?'\u263e Night':'\u2600 Day';updateHudlBadge();}
+
+/* ---- Hudl key-sync bridge: desktop app / browser extension post a message here ---- */
+function hudlSyncEnabled(){try{return !!curSettings().hudlSync;}catch(e){return false;}}
+let _hudlLastSignalAt=0,_hudlConnectedAt=0;
+function updateHudlBadge(){const b=$('hudlSyncBadge');if(!b)return;
+  if(!hudlSyncEnabled()){b.style.display='none';return;}
+  const live=_hudlConnectedAt&&(Date.now()-_hudlConnectedAt<4000);
+  b.style.display='inline-flex';b.className='hsyncbadge '+(live?'live':'waiting');
+  b.innerHTML='<span class="hd"></span>'+(live?'Hudl Sync \u00b7 connected':'Hudl Sync \u00b7 waiting for the desktop app or extension');}
+setInterval(()=>{if(hudlSyncEnabled())updateHudlBadge();},2000);
+function handleHudlNavSignal(){if(!hudlSyncEnabled())return;
+  const now=Date.now();if(now-_hudlLastSignalAt<400)return;_hudlLastSignalAt=now;_hudlConnectedAt=now;updateHudlBadge();
+  if(navScreen!=='work')return;
+  const g=G();if(!g||!g.uploaded||!g.plays.length)return;
+  if(!micAvailable())return;
+  if(listening){stopMic();setTimeout(()=>{if(hudlSyncEnabled()&&!listening)startMic();},700);}
+  else{startMic();}}
+window.addEventListener('message',e=>{const d=e&&e.data;if(d&&d.source==='snapcount-hudl-bridge'&&d.type==='navkey')handleHudlNavSignal(d.key);});
 function toggleTheme(){const s=curSettings();s.theme=(s.theme==='day')?'chalk':'day';applySettings();scheduleSave();}
 function applyDefaultMode(){const s=curSettings();if(s.defaultMode==='off'){side='offense';active=lastSub.offense||'off_self';}else if(s.defaultMode==='def'){side='defense';active=lastSub.defense||'def_self';}}
 function buildSettingsMenu(){const menu=$('settingsMenu');if(!menu||!coaches[activeCoach])return;const s=curSettings();
@@ -1510,6 +1533,7 @@ function buildSettingsMenu(){const menu=$('settingsMenu');if(!menu||!coaches[act
    `<div class="setrow"><span class="lab">Match dataset terms only<small>Listen for your tags, not full sentences</small></span><label class="switch"><input type="checkbox" id="setDO"><span class="sl"></span></label></div>`+
    `<div class="setrow"><span class="lab">Sound-alike matching<small>Snap close words to your tags (Sing\u2192Scene)</small></span><label class="switch"><input type="checkbox" id="setSA"><span class="sl"></span></label></div>`+
    `<div class="setrow"><span class="lab">Lock season structure<small>Protect columns &amp; learned tags from deletes</small></span><label class="switch"><input type="checkbox" id="setLK"><span class="sl"></span></label></div>`+
+   `<div class="setrow"><span class="lab">Hudl key sync<small>Auto start/stop recording when you press next/prev in Hudl — needs the Snap Count desktop app or browser extension</small></span><label class="switch"><input type="checkbox" id="setHS"><span class="sl"></span></label></div>`+
    `<details class="advset"><summary>Advanced (most coaches can skip this)</summary><div class="advnote">Voice tagging already works fully offline, right out of the box. These extra options are only for coaches who want to experiment with AI-assisted parsing.</div><div class="setrow"><span class="lab">Cloud parse booster<small>Off = fully offline parsing (default &amp; recommended)</small></span><label class="switch"><input type="checkbox" id="setCB"><span class="sl"></span></label></div>`+
    `<div class="setrow"><span class="lab">AI assistant<small>Understands commands: \u201cjump to play 12\u201d, \u201cchange\u2026 to\u2026\u201d</small></span><label class="switch"><input type="checkbox" id="setAI"><span class="sl"></span></label></div>`+
    `<div class="setrow" style="flex-direction:column;align-items:stretch"><span class="lab">Personal AI key (optional)<small>Only needed if you want to run the AI booster on your own account. Stays on this device \u2014 never synced or exported. Leave blank and everything still works.</small></span><input type="password" id="setKey" placeholder="sk-ant-\u2026" style="margin-top:7px;background:var(--ink);border:1px solid var(--line2);border-radius:7px;color:var(--chalk);font-family:var(--mono);font-size:12px;padding:8px;outline:none"></div></details>`+
@@ -1518,7 +1542,8 @@ function buildSettingsMenu(){const menu=$('settingsMenu');if(!menu||!coaches[act
    `<div class="setrow"><span class="lab">Sideline high-contrast<small>Brighter text for glare</small></span><label class="switch"><input type="checkbox" id="setHC"><span class="sl"></span></label></div>`+
    `<button class="replay" id="setReplay">\u21bb Replay tutorial</button>`;
   $('setMode').value=s.defaultMode||'last';$('setHF').checked=!!s.handsfree;$('setDD').checked=s.autoDD!==false;$('setCF').checked=!!s.carryForward;$('setCB').checked=s.cloudBooster!==false;if($('setAI'))$('setAI').checked=s.aiAssist!==false;$('setCE').checked=!!s.confirmExport;$('setHC').checked=!!s.contrast;$('setTH').checked=s.theme==='day';
-  $('setDO').checked=s.datasetOnly!==false;$('setSA').checked=s.soundAlike!==false;$('setLK').checked=s.lockStructure!==false;
+  $('setDO').checked=s.datasetOnly!==false;$('setSA').checked=s.soundAlike!==false;$('setLK').checked=s.lockStructure!==false;$('setHS').checked=!!s.hudlSync;
+  $('setHS').onchange=e=>{s.hudlSync=e.target.checked;applySettings();scheduleSave();};
   $('setMode').onchange=e=>{s.defaultMode=e.target.value;scheduleSave();};
   $('setDO').onchange=e=>{s.datasetOnly=e.target.checked;scheduleSave();};
   $('setSA').onchange=e=>{s.soundAlike=e.target.checked;scheduleSave();};

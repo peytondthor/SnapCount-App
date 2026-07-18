@@ -1,0 +1,37 @@
+{
+  "name": "snapcount-desktop",
+  "version": "0.1.0",
+  "description": "Snap Count desktop companion — auto-saves to disk and syncs recording with Hudl's own next/prev keys.",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "dependencies": {
+    "uiohook-napi": "^1.5.4"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.snapcount.desktop",
+    "productName": "Snap Count",
+    "files": [
+      "main.js",
+      "preload.js",
+      "../SnapCount-Browser 07:16.html"
+    ],
+    "mac": {
+      "category": "public.app-category.sports",
+      "target": "dmg"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "linux": {
+      "target": "AppImage"
+    }
+  }
+}
