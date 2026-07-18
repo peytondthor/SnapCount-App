@@ -1,5 +1,12 @@
 <!-- Snap Count — season-master gate per category, games by week, unrecognized-tag capture + alert, film panel -->
-<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Snap Count &mdash; Voice Film Tagging for Football Coaches</title>
+<meta name="description" content="Tag football film by voice, in your program's own language, then export straight back into Hudl. Built for coaches who want a full game broken down in minutes, not hours." />
+<meta name="theme-color" content="#0E1311" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F2B500'/%3E%3Ctext x='32' y='45' font-family='Arial' font-size='33' font-weight='bold' text-anchor='middle' fill='%2315130a'%3ESC%3C/text%3E%3C/svg%3E" />
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Saira:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap');
@@ -253,7 +260,7 @@
   .home{max-width:840px;margin:14px auto 0;text-align:center;padding:26px 10px 6px}
   .home .hlogo{width:64px;height:64px;border-radius:18px;margin:0 auto 15px;background:linear-gradient(135deg,#FFD23F,#F2B500);color:#15130a;font-family:var(--disp);font-weight:700;font-size:30px;display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow)}
   .home .hname{font-family:var(--disp);text-transform:uppercase;letter-spacing:.16em;font-weight:600;font-size:12px;color:var(--muted)}
-  .home .htag{font-family:var(--disp);font-weight:700;font-size:clamp(25px,4.6vw,38px);line-height:1.06;margin:11px auto 0;max-width:18ch;color:var(--accent-text)}
+  .home .htag{font-family:var(--disp);font-weight:700;text-transform:none;letter-spacing:normal;font-size:clamp(25px,4.6vw,38px);line-height:1.06;margin:11px auto 0;max-width:18ch;color:var(--accent-text)}
   .home .hsub{color:var(--muted);font-size:15px;max-width:52ch;margin:14px auto 0;line-height:1.6}
   .sidecards{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:32px auto 0;max-width:700px}
   @media(max-width:600px){.sidecards{grid-template-columns:1fr}}
@@ -340,7 +347,8 @@
   .swodk{display:flex;gap:7px;justify-content:center;margin-bottom:10px;flex-wrap:wrap}
   .swodkbtn{font-family:var(--mono);font-size:12px;letter-spacing:.05em;border:1px solid var(--line2);background:var(--panel);color:var(--muted);border-radius:8px;padding:6px 13px;cursor:pointer}
   .swodkbtn.on{border-color:var(--accent);background:rgba(242,181,0,.14);color:var(--accent-text);font-weight:700}
-  .swcardwrap{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .swcardwrap{flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  @media(min-width:720px){.swcard{max-width:640px;margin:0 auto}.swnav{max-width:640px;margin-left:auto;margin-right:auto}}
   body.swipemode .swnav{flex:0 0 auto;margin-top:12px}
   .mgrintro{font-size:13px;color:var(--muted);line-height:1.6;margin:2px 0 14px}
   .tagmgr{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}
@@ -671,15 +679,19 @@
   .helppage li{color:var(--chalk);line-height:1.55;font-size:14.5px}
   .helppage li b{color:var(--accent-text)}
   .helppage .helpnote{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:12px 14px;color:var(--muted);font-size:13px;line-height:1.5}
-  #printSheet{display:none}</style>
-
+  #printSheet{display:none}
+  html{scroll-padding-top:96px}
+  @media(max-width:520px){html{scroll-padding-top:78px}}
+</style>
+</head>
+<body>
 <div class="wrap">
   <div class="appbar">
     <div class="brandrow"><div class="logo">SC</div><div class="brandtxt"><div class="bname">Snap Count</div><div class="btag" id="kicker">Voice Film Tagging</div></div></div>
     <div class="coachbox">
       <span class="coachlabel">Coach</span>
       <button id="coachBtn" class="coachbtn"><span id="coachName">Coach 1</span><span class="chev">&#9660;</span></button>
-      <button id="gearBtn" class="gearbtn" title="Settings">&#9881;</button>
+      <button id="gearBtn" class="gearbtn" title="Settings" aria-label="Settings">&#9881;</button>
       <div id="coachMenu" class="coachmenu" style="display:none"></div>
       <div id="settingsMenu" class="settingsmenu" style="display:none"></div>
     </div>
@@ -705,7 +717,7 @@
     <div class="home">
       <div class="hlogo">SC</div>
       <div class="hname">Snap Count</div>
-      <div class="htag">What if breaking down film took minutes, not hours?</div>
+      <h1 class="htag">What if breaking down film took minutes, not hours?</h1>
       <div class="hsub">Pick a side to begin. Tag film by voice in your program&rsquo;s language, then read your tendencies and export straight back to Hudl.</div>
       <div class="sidecards">
         <button class="sidecard off" id="cardOff" type="button">
@@ -1071,7 +1083,7 @@ function renderGames(){
     if(g.week!==curWk){curWk=g.week;const d=document.createElement('span');d.className='wkdiv';d.textContent='Wk '+g.week;box.appendChild(d);}
     const on=i===C().ag;const b=document.createElement('button');b.className='gchip'+(on?' on':'');
     b.innerHTML=`${esc(g.name)} <span class="pc">${g.uploaded?'('+g.plays.length+')':'\u00b7'}</span>`;b.onclick=()=>{C().ag=i;refreshAll();};
-    if(on){const x=document.createElement('button');x.className='gx';x.textContent='\u00d7';x.onclick=ev=>{ev.stopPropagation();if(confirm('Remove Wk'+g.week+' '+g.name+'?')){C().games.splice(i,1);C().ag=C().games.length?Math.min(i,C().games.length-1):-1;refreshAll();}};b.appendChild(x);}box.appendChild(b);});
+    if(on){const x=document.createElement('button');x.className='gx';x.textContent='\u00d7';x.title='Remove this game';x.setAttribute('aria-label','Remove Wk'+g.week+' '+g.name);x.onclick=ev=>{ev.stopPropagation();if(confirm('Remove Wk'+g.week+' '+g.name+'?')){C().games.splice(i,1);C().ag=C().games.length?Math.min(i,C().games.length-1):-1;refreshAll();}};b.appendChild(x);}box.appendChild(b);});
   const nb=document.createElement('button');nb.className='gnew';nb.textContent=isScout(active)?'+ Add opponent film':'+ Add week';nb.onclick=()=>openNew();box.appendChild(nb);
   const em=document.createElement('button');em.className='editmaster';em.textContent='Re-load season';em.title='Replace this category\u2019s season columns/terms';em.onclick=()=>{if(confirm('Re-load the season master for '+META[active].pre+': '+META[active].label+'? Keeps your games but replaces columns & learned terms.')){uploadTarget='master';$('file').click();}};box.appendChild(em);
 }
@@ -1090,6 +1102,7 @@ function refreshAll(){syncCoach();scheduleSave();renderCoach();
   const g=G();$('emptyGames').style.display=C().games.length?'none':'block';
   if(!g){$('ggate').style.display='none';$('work').style.display='none';return;}
   if(!g.uploaded){$('ggate').style.display='block';$('work').style.display='none';$('ggateName').textContent=`${full} — Wk${g.week} ${g.name}`;return;}
+  skipCursorScroll=$('work').style.display!=='block';
   $('ggate').style.display='none';$('work').style.display='block';
   $('bannerName').textContent=`${full.toUpperCase()} · WK${g.week} ${g.name.toUpperCase()}`;$('bannerSrc').textContent=g.source?('from '+g.source):'';
   $('vocab').value=C().vocab;renderCols();renderLearned();renderHead();renderBody();renderNav();renderObj();restoreFilm();updateWarn();applyView();
@@ -1195,9 +1208,9 @@ function addColumn(){const m=M();const ui=m.columns.findIndex(c=>c.name===UNREC)
 function addTagToColumn(col,p){const v=prompt('New tag for \u201c'+col+'\u201d:');if(v==null)return;const val=addKnownTag(col,v);if(!val)return;if(p){pushUndo();p[col]=val;if(p._prov)p._prov[col]='manual';p._flag=hasUnrec(p);}if(typeof renderCols==='function')renderCols();renderObj();renderBody();if(typeof updateWarn==='function')updateWarn();scheduleSave();flash('Added \u201c'+val+'\u201d to '+col);}
 function renderCols(){const m=M(),box=$('cols');if(!box)return;const locked=structureLocked();renderLockRow();
   const cards=m.columns.map((c,i)=>{if(c.name===UNREC||c.name===NOTES||c.name===m.obj.play)return '';const vals=m.known[c.name]||[];const cap=50;const shown=vals.slice(0,cap);
-    const chips=shown.map((v,vi)=>'<span class="tagchip">'+esc(v)+'<button class="x" data-col="'+esc(c.name)+'" data-vi="'+vi+'" title="Remove">\u00d7</button></span>').join('')||'<span class="tagnone">No tags yet \u2014 add one below</span>';
+    const chips=shown.map((v,vi)=>'<span class="tagchip">'+esc(v)+'<button class="x" data-col="'+esc(c.name)+'" data-vi="'+vi+'" title="Remove" aria-label="Remove tag '+esc(v)+'">\u00d7</button></span>').join('')||'<span class="tagnone">No tags yet \u2014 add one below</span>';
     const more=vals.length>cap?'<div class="tagmore">+'+(vals.length-cap)+' more</div>':'';
-    const del=locked?'':'<button class="delcol" data-delcol="'+i+'" title="Delete this column">\u00d7</button>';
+    const del=locked?'':'<button class="delcol" data-delcol="'+i+'" title="Delete this column" aria-label="Delete column '+esc(c.name)+'">\u00d7</button>';
     return '<div class="tagcard"><div class="tagcard-h"><span class="tagcard-name">'+esc(c.name)+'</span><span class="tagcard-ct">'+vals.length+' tag'+(vals.length===1?'':'s')+'</span>'+del+'</div><div class="tagchips">'+chips+'</div>'+more+'<div class="tagadd"><input class="tagaddinput" data-col="'+esc(c.name)+'" placeholder="Add a tag\u2026"/><button class="tagaddbtn" data-col="'+esc(c.name)+'">Add</button></div></div>';}).join('');
   box.innerHTML=cards+'<div class="tagcard addcard"><button id="addColBtn">+ Add a new column</button></div>';
   const ab=$('addColBtn');if(ab)ab.onclick=addColumn;
@@ -1211,6 +1224,7 @@ $('vocab').oninput=e=>{C().vocab=e.target.value;scheduleSave();};
 function renderLearned(){}
 function renderHead(){const m=M();$('head').innerHTML='<th class="num">#</th>'+visibleCols(m).map(c=>`<th class="${c.name===UNREC?'unrec':(c.name===NOTES?'notes':'')}">${esc(c.name)}</th>`).join('')+'<th></th>';}
 let needsOnly=false;
+let skipCursorScroll=false;
 let odkFilter='all';
 function odkColName(m){return (m&&m.obj&&m.obj.odk)||'';}
 function odkOf(m,p){const c=odkColName(m);if(!c)return '';const v=String((p&&p[c])||'').trim().toUpperCase();if(!v)return '';if(v[0]==='O')return 'O';if(v[0]==='D')return 'D';if(v[0]==='K'||v[0]==='P'||v[0]==='S')return 'K';return '';}
@@ -1229,12 +1243,12 @@ function renderBody(){const g=G(),m=M(),b=$('body'),cols=visibleCols(m);renderGr
   if(needsOnly&&!data.length){b.innerHTML='<tr><td class="num"></td><td colspan="'+(cols.length+1)+'" style="padding:14px;color:var(--muted)">Nothing needs review \u2014 every play is confirmed. \u2713</td></tr>';return;}
   data.forEach(({row,ri})=>{const tr=document.createElement('tr');const na=needsAttention(row,m);tr.className=(ri===g.cursor?'cursor ':'')+(row._flag?'flag ':'')+(na?'attn':'');let html=`<td class="num">${row._flag?'\u26a0':(na?'\u25cf':'')}${ri+1}</td>`;
     cols.forEach(c=>{const pc=provClass(row,c.name);const tip=pc==='conf-fuzzy'?' title="Sound-alike guess \u2014 click to confirm or fix"':pc==='conf-cloud'?' title="AI guess \u2014 click to confirm or fix"':'';const _lst=(isSubjCol(m,c.name)&&(m.known[c.name]||[]).length)?' list="'+cssId(c.name)+'"':'';html+=`<td class="${c.name===UNREC?'unrec':''} ${pc}"><input value="${esc(row[c.name]??'')}" data-ri="${ri}" data-c="${esc(c.name)}"${tip}${_lst}/></td>`;});
-    html+=`<td class="rowact">${na?`<button class="ok2" data-ok="${ri}" title="Mark this play reviewed">\u2713</button>`:''}<button class="del" data-del="${ri}">\u00d7</button></td>`;tr.innerHTML=html;b.appendChild(tr);});
+    html+=`<td class="rowact">${na?`<button class="ok2" data-ok="${ri}" title="Mark this play reviewed">\u2713</button>`:''}<button class="del" data-del="${ri}" title="Delete this play" aria-label="Delete play ${ri+1}">\u00d7</button></td>`;tr.innerHTML=html;b.appendChild(tr);});
   let _dls='';cols.forEach(c=>{if(isSubjCol(m,c.name)&&(m.known[c.name]||[]).length){_dls+='<datalist id="'+cssId(c.name)+'">'+(m.known[c.name]||[]).slice(0,200).map(v=>'<option value="'+esc(v)+'"></option>').join('')+'</datalist>';}});let _dlb=$('gridDL');if(!_dlb){_dlb=document.createElement('div');_dlb.id='gridDL';_dlb.style.display='none';($('gridTag')||b).appendChild(_dlb);}_dlb.innerHTML=_dls;
   b.querySelectorAll('input').forEach(inp=>{inp.oninput=e=>{const ri=+e.target.dataset.ri,col=e.target.dataset.c;const p=g.plays[ri];p[col]=e.target.value;if(p._prov&&p._prov[col])p._prov[col]='manual';const td=e.target.closest('td');if(td)td.classList.remove('conf-fuzzy','conf-cloud');if(ri===g.cursor)renderObj();scheduleSave();};inp.onfocus=e=>{const ri=+e.target.dataset.ri;if(ri!==g.cursor){g.cursor=ri;renderNav();renderObj();updateWarn();renderBody();}};});
   b.querySelectorAll('[data-ok]').forEach(btn=>btn.onclick=()=>{const i=+btn.dataset.ok;pushUndo();const p=g.plays[i];confirmRow(p);if(p._flag&&!(String(p[UNREC]||'').trim()))p._flag=false;renderBody();renderGridTools();updateWarn();scheduleSave();});
   b.querySelectorAll('.del').forEach(btn=>btn.onclick=()=>{const i=+btn.dataset.del;pushUndo();g.plays.splice(i,1);if(g.cursor>=g.plays.length)g.cursor=Math.max(0,g.plays.length-1);renderBody();renderNav();renderObj();renderTabs();renderGames();updateWarn();});
-  const cr=b.querySelector('tr.cursor');if(cr)cr.scrollIntoView({block:'nearest'});}
+  const cr=b.querySelector('tr.cursor');if(cr){if(skipCursorScroll)skipCursorScroll=false;else cr.scrollIntoView({block:'nearest'});}}
 
 /* warning */
 function updateWarn(){const g=G(),p=g&&g.plays[g.cursor];const u=p&&p[UNREC]&&String(p[UNREC]).trim();
@@ -1865,3 +1879,5 @@ const _bsync=$('btnSync');if(_bsync)_bsync.onclick=showSyncPanel;
 bootLoad().then(()=>{applyDefaultMode();applySettings();navScreen='home';applyAccent('offense');renderScreen();try{history.replaceState({nav:'home'},'');}catch(e){}setSaveStatus(DESKTOP?'Auto-saving to disk':'Auto-saving in this browser');loadSyncCfg();if(syncCfg.enabled&&syncCfg.url&&syncCfg.code)cloudConnect();if(freshStart)showWelcome();});
 
 </script>
+</body>
+</html>
