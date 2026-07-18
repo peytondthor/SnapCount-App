@@ -923,7 +923,7 @@ const SEED_VOCAB={off_self:`# OUR offense's names\n2x2 / two by two / deuce -> D
 function freshP(){const o={};Object.keys(META).forEach(k=>{o[k]={master:{uploaded:false,columns:[],known:{},numeric:{},obj:{},source:''},vocab:SEED_VOCAB[k],games:[],ag:-1};});return o;}
 function newGame(week,name){return{week:+week||1,name:name||'Game',source:'',uploaded:false,plays:[],cursor:0,film:null};}
 let coaches={},activeCoach=null;let P,side,active,lastSub,listening=false,parsing=false,uploadTarget='master';
-function defaultSettings(){return{defaultMode:'last',handsfree:false,cloudBooster:true,aiAssist:true,confirmExport:false,contrast:false,autoDD:true,carryForward:false,soundAlike:true,datasetOnly:true,lockStructure:true,theme:'chalk'};}
+function defaultSettings(){return{defaultMode:'last',handsfree:false,cloudBooster:true,aiAssist:true,confirmExport:false,contrast:false,autoDD:true,carryForward:false,soundAlike:true,datasetOnly:true,lockStructure:true,theme:'chalk',swipeAutoAdvance:true};}
 function newCoach(name){const id='c'+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);coaches[id]={name:name||'New Coach',P:freshP(),side:'offense',active:'off_self',lastSub:{offense:'off_self',defense:'def_self'},settings:defaultSettings(),tutorialSeen:false};return id;}
 function loadCoach(id){if(!coaches[id])return;activeCoach=id;const c=coaches[id];P=c.P;side=c.side;active=c.active;lastSub=c.lastSub;}
 function syncCoach(){const c=coaches[activeCoach];if(c){c.side=side;c.active=active;c.lastSub=lastSub;}}
@@ -1358,7 +1358,9 @@ async function logCurrent(){const g=G();const _u=activeUtterEl();let txt=_u.valu
   if(leftover){play[UNREC]=(play[UNREC]?play[UNREC]+'; ':'')+leftover;play._flag=true;
     setStatus('');renderBody();renderNav();renderObj();updateWarn();}
   else{play._flag=false;
-    if(filled>0){const _ni=curStep(g,M(),g.cursor,1);if(_ni>=0){autoNextDD(g.cursor);g.cursor=_ni;applyCarry(g.cursor);setStatus('Got '+filled+(filled===1?' value':' values')+' \u2014 on to play '+(g.cursor+1)+'.');}else {setStatus('Filled the last play. Review and export.');forceBackup=true;}}
+    if(filled>0){const swHold=(typeof swipeOn!=='undefined'&&swipeOn)&&curSettings().swipeAutoAdvance===false;
+      if(swHold){setStatus('Got '+filled+(filled===1?' value':' values')+' \u2014 tap Next when you\u2019re ready.');}
+      else{const _ni=curStep(g,M(),g.cursor,1);if(_ni>=0){autoNextDD(g.cursor);g.cursor=_ni;applyCarry(g.cursor);setStatus('Got '+filled+(filled===1?' value':' values')+' \u2014 on to play '+(g.cursor+1)+'.');}else {setStatus('Filled the last play. Review and export.');forceBackup=true;}}}
     else setStatus('Didn\u2019t catch a column value \u2014 try down &amp; distance, hash, formation, result, or gain.');
     renderBody();renderNav();renderObj();updateWarn();}
   parsing=false;$('logbtn').disabled=false;$('logbtn').textContent='⏎';if(filled>0){_bkCount++;if(_bkCount%15===0)forceBackup=true;}activeUtterEl().focus();scheduleSave();
@@ -1745,7 +1747,7 @@ function renderSwipe(){const box=$('swipeView');if(!box)return;const g=G(),m=M()
   const me=META[active],gnm=(g.name||g.source||'');const title=me.pre+' \u00b7 '+me.label+(gnm?' \u2014 '+gnm:'');
   let html='<div class="swhead"><div class="swheadrow"><button class="swexit" id="swExit">\u2190 All plays</button><div class="swtitle">'+esc(title)+'</div><div class="swcount">Play <b class="swpop">'+(g.cursor+1)+'</b> / '+n+'</div></div>'+swOdkBar(g,m)+'</div>';
   html+='<div class="swcardwrap"><div class="swcard '+(g.cursor%2?'alt-b':'alt-a')+' '+(swipeAnim==='left'?'swin-l':swipeAnim==='right'?'swin-r':'swin')+'">';
-  html+='<div class="swtalkzone"><button class="swrec'+(listening?' live':'')+'" id="swRec"><span class="dot"></span><span class="swreclbl">'+(listening?'Listening\u2026 tap to stop':'Talk')+'</span></button><div class="swlive" id="swLive"></div><div class="swtypebar"><span class="orlab">or type it</span><div class="swentry"><input id="swUtter" placeholder="Type the play\u2026" autocomplete="off"/><button id="swFill" title="Fill play">&#9166;</button></div></div></div>';
+  html+='<div class="swtalkzone"><button class="swrec'+(listening?' live':'')+'" id="swRec"><span class="dot"></span><span class="swreclbl">'+(listening?'Listening\u2026 tap to stop':'Talk')+'</span></button><div class="swlive" id="swLive"></div><div class="swtypebar"><span class="orlab">or type it</span><div class="swentry"><input id="swUtter" placeholder="Type the play\u2026" autocomplete="off"/><button id="swFill" title="Fill play">&#9166;</button></div></div><label class="hands"><input type="checkbox" id="swAutoAdv"'+(curSettings().swipeAutoAdvance!==false?' checked':'')+'/> Auto-advance to next card after recording</label></div>';
   const _gc=gameCols(g,m);html+='<div class="swfields">'+_gc.map(c=>swField(m,c,p)).join('')+'</div>';html+=swAddBar(g,m);
   if(p[UNREC]&&String(p[UNREC]).trim())html+=swUnrec(m,p);
   html+='</div></div>';
@@ -1753,6 +1755,7 @@ function renderSwipe(){const box=$('swipeView');if(!box)return;const g=G(),m=M()
   html+='<div class="swnav"><button class="swnavbtn" id="swPrev"'+(swStep(g,m,g.cursor,-1)<0?' disabled':'')+'>\u2190 Prev</button><div class="swprog">'+Math.round(100*done/n)+'% tagged'+(p._flag?' \u00b7 \u26a0 needs sorting':'')+'</div><button class="swnavbtn" id="swNext"'+(swStep(g,m,g.cursor,1)<0?' disabled':'')+'>Next \u2192</button></div>';
   box.innerHTML=html;swipeAnim='';
   $('swExit').onclick=closeSwipe;$('swRec').onclick=()=>listening?stopMic():startMic();$('swFill').onclick=logCurrent;const _ab=$('swAddBtn');if(_ab)_ab.onclick=()=>{_ab.style.display='none';const s=$('swAddSel');s.style.display='';const hh=document.querySelector('.swaddhint');if(hh)hh.style.display='';s.focus();};$('swUtter').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();logCurrent();}});
+  const _saa=$('swAutoAdv');if(_saa)_saa.onchange=e=>{curSettings().swipeAutoAdvance=e.target.checked;scheduleSave();};
   box.querySelectorAll('[data-swodk]').forEach(b=>b.onclick=()=>{const k=b.dataset.swodk;swOdk[k]=!swOdk[k];const g2=G(),m2=M();if(!swMatch(m2,g2.plays[g2.cursor])){const i=swFirst(g2,m2);if(i>=0)g2.cursor=i;}renderNav();renderBody();updateWarn();renderObj();});
   const su=$('swUtter');if(su)su.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();logCurrent();}});
   const pv=$('swPrev');if(pv)pv.onclick=swPrev;const nx=$('swNext');if(nx)nx.onclick=swNext;
