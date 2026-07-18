@@ -37,6 +37,7 @@
   .callout{border:1px solid var(--warn);background:rgba(242,163,65,.1);border-radius:9px;padding:11px 13px;margin-bottom:18px;font-size:13px;color:var(--chalk)} .callout b{color:var(--warn)}
   .bigupload{width:100%;cursor:pointer;font-family:var(--disp);text-transform:uppercase;letter-spacing:.08em;font-weight:700;font-size:21px;color:#15130a;background:var(--accent);border:0;border-radius:12px;padding:18px;display:flex;align-items:center;justify-content:center;gap:12px}
   .bigupload:hover{filter:brightness(1.07)} .gatehint{font-family:var(--mono);font-size:12px;color:var(--faint);margin-top:12px;text-align:center}
+  .gatecard .statusmsg{text-align:center;margin-top:10px}
   .games{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:16px 0 4px}
   .gtitle{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);margin-right:4px}
   .gchip{display:flex;align-items:center;gap:8px;cursor:pointer;font-family:var(--mono);font-size:12.5px;border:1px solid var(--line2);background:var(--panel);color:var(--muted);border-radius:20px;padding:7px 13px}
@@ -789,6 +790,7 @@
       </div>
       <button class="bigupload" id="mgateUpload">&#x2B06; Upload Template (Full Season)</button>
       <div class="gatehint">CSV or Excel. Games unlock once this is loaded.</div>
+      <div class="hint statusmsg" id="mgateStatus" data-default="" style="display:none"></div>
       <button class="samplebtn" id="mgateSample">Or load a sample game to explore the tools first</button>
     </div>
   </div>
@@ -813,6 +815,7 @@
       </div>
       <button class="bigupload" id="ggateUpload">&#x2B06; Upload Game Export</button>
       <div class="gatehint">CSV or Excel.</div>
+      <div class="hint statusmsg" id="ggateStatus" data-default="" style="display:none"></div>
     </div>
   </div>
 
@@ -847,7 +850,7 @@
       <div class="typebar"><span class="orlab">or type it</span><div class="entry"><input id="utter" placeholder="Type the play — or a command like “jump to play 12”" autocomplete="off" /><button id="logbtn" title="Fill play">&#9166;</button></div></div>
     </div>
     <div class="micnote">Mic not picking up, or blocked by your browser? Tap the text box and use your device&rsquo;s own dictation instead &mdash; <b>Windows: Win + H</b> &middot; <b>Mac: double-tap Fn</b> &middot; <b>iPhone/iPad: tap the mic key on your keyboard</b>.</div>
-    <div class="hint" id="status"><b>Tip:</b> anything it can't match drops into the <b>UNRECOGNIZED</b> column and flags the play with a <b>!</b> so you can fix it before moving on.</div>
+    <div class="hint statusmsg" id="status"><b>Tip:</b> anything it can't match drops into the <b>UNRECOGNIZED</b> column and flags the play with a <b>!</b> so you can fix it before moving on.</div>
 
     </div><!-- /console -->
 
@@ -1120,12 +1123,12 @@ function refreshAll(){syncCoach();scheduleSave();renderCoach();
   applyAccent();renderCrumbs();renderStepper();
   const me=META[active],full=`${me.pre}: ${me.label}`;$('kicker').textContent='Film Room · '+full;renderTabs();
   if(!M().uploaded){['games','newform','emptyGames','ggate','work'].forEach(id=>$(id).style.display='none');$('mgate').style.display='block';$('mgateName').textContent=full;return;}
-  $('mgate').style.display='none';$('games').style.display='flex';renderGames();
+  $('mgate').style.display='none';clearGateStatus('mgateStatus');$('games').style.display='flex';renderGames();
   const g=G();$('emptyGames').style.display=C().games.length?'none':'block';
   if(!g){$('ggate').style.display='none';$('work').style.display='none';return;}
   if(!g.uploaded){$('ggate').style.display='block';$('work').style.display='none';$('ggateName').textContent=`${full} — Wk${g.week} ${g.name}`;return;}
   skipCursorScroll=$('work').style.display!=='block';
-  $('ggate').style.display='none';$('work').style.display='block';
+  $('ggate').style.display='none';clearGateStatus('ggateStatus');$('work').style.display='block';
   $('bannerName').textContent=`${full.toUpperCase()} · WK${g.week} ${g.name.toUpperCase()}`;$('bannerSrc').textContent=g.source?('from '+g.source):'';
   $('vocab').value=C().vocab;renderCols();renderLearned();renderHead();renderBody();renderNav();renderObj();restoreFilm();updateWarn();applyView();
 }
@@ -1387,7 +1390,14 @@ async function logCurrent(){const g=G();const _u=activeUtterEl();let txt=_u.valu
     renderBody();renderNav();renderObj();updateWarn();}
   parsing=false;$('logbtn').disabled=false;$('logbtn').textContent='⏎';if(filled>0){_bkCount++;if(_bkCount%15===0)forceBackup=true;}activeUtterEl().focus();scheduleSave();
   if(listening&&$('handsfree').checked&&!leftover)startMic();}
-function setStatus(msg,err){const s=$('status');if(!msg){s.innerHTML='<b>Tip:</b> anything it can\u2019t match drops into the <b>UNRECOGNIZED</b> column and flags the play with a <b>!</b> so you can fix it before moving on.';s.className='hint';return;}s.innerHTML=msg;s.className='hint'+(err?' err':'');}
+function ancestorsVisible(el){let n=el.parentElement;while(n&&n!==document.body){if(n.style&&n.style.display==='none')return false;n=n.parentElement;}return true;}
+function clearGateStatus(id){const s=$(id);if(s){s.innerHTML='';s.style.display='none';s.className='hint statusmsg';}}
+function setStatus(msg,err){document.querySelectorAll('.statusmsg').forEach(s=>{const hasDefault=s.hasAttribute('data-default');
+  if(!msg){if(hasDefault){const d=s.getAttribute('data-default')||'';s.innerHTML=d;s.className='hint statusmsg';s.style.display=d?'':'none';}
+    else{s.innerHTML='<b>Tip:</b> anything it can\u2019t match drops into the <b>UNRECOGNIZED</b> column and flags the play with a <b>!</b> so you can fix it before moving on.';s.className='hint statusmsg';}
+    return;}
+  if(!ancestorsVisible(s))return;
+  s.innerHTML=msg;s.className='hint statusmsg'+(err?' err':'');s.style.display='';});}
 
 /* film */
 function restoreFilm(){}
