@@ -4,10 +4,15 @@ A Manifest V3 Chrome/Edge extension. Watches for configured "next/prev play" key
 
 ## How it works
 
-- `content-hudl.js` runs only on `hudl.com` pages. It listens for keydown events (never calling `preventDefault`, so Hudl always gets the key normally) and messages the background worker when a watched key is pressed.
-- `background.js` is the service worker. It relays that message to every other open tab.
+- `content-hudl.js` runs only on `hudl.com` pages. It tracks the full combination of keys held together during each press (not just one key — see "Programming a real Hudl remote" below) and, on release, checks it against your configured Next/Previous combination. Never calls `preventDefault`, so Hudl always gets the keys normally — this only observes. It also ignores anything held longer than `hudlTapMaxMs` (550ms by default), since Hudl uses the same keys for fast-forward/rewind when held.
+- `background.js` is the service worker. It relays a matched signal to every other open tab, and relays calibration messages between the Hudl tab and the calibration page.
 - `content-bridge.js` runs on the Snap Count tab (by default: `file://` pages and `http://localhost/*` — see below) and turns the relayed message into a `window.postMessage`, which is exactly what the bridge code already built into `SnapCount-Browser 07:16.html` is listening for.
-- `popup.html`/`popup.js` let you pick which keys count, and show a live "receiving signal" indicator.
+- `popup.html`/`popup.js` let you set a single key manually for each direction, and show a live "receiving signal" indicator.
+- `calibrate.html`/`calibrate.js` — a dedicated tab (opened from the popup) that walks through pressing your actual remote once for Next and once for Previous, and learns exactly what it sends, single key or multi-key combination. It's a separate tab rather than living in the popup because Chrome closes extension popups the instant you click into another tab — which you have to do here to reach Hudl and press the remote.
+
+## Programming a real Hudl remote
+
+Reportedly, Hudl's own remote sends more than one key at once for its next/previous buttons — deliberately, to make cheap look-alike clickers not work as substitutes. Rather than guess at the combination, open the popup and click **Program my remote automatically**, then follow the two-step flow: click into your Hudl tab, press the button, come back. It works for a simple single-key clicker too, if that's what you have.
 
 ## Loading it (unpacked, for development/testing)
 
@@ -30,6 +35,9 @@ Right now the bridge only activates on `file://` pages and `localhost`, because 
 
 ## What's verified vs. not
 
-- ✅ `manifest.json` loads cleanly in headless Chromium with no manifest errors (verified in this session).
-- ✅ Message-passing shape (`content-hudl.js` → `background.js` → `content-bridge.js` → `postMessage`) matches what Snap Count's own bridge code expects — same contract already verified end-to-end in the main app.
-- ⚠️ **Not verified here**: real keydown capture on an actual hudl.com page (this sandbox has no access to a real Hudl account/session to test against), and the "Allow access to file URLs" flow, which needs a human clicking through `chrome://extensions`.
+Actually loaded (not just reasoned about) in headless Chromium in this session, with a real domain mapped to a `*.hudl.com` hostname locally so genuine cross-tab messaging could be tested rather than assumed:
+- ✅ `manifest.json` loads cleanly with no manifest errors; the service worker registers with a valid extension ID.
+- ✅ Full calibration flow: captured a real two-key chord (`Control` + `Right Arrow`, dispatched as genuine `keydown`/`keyup` events) and a real single key, both correctly relayed from the Hudl tab through the background worker to the calibrate page and saved to `chrome.storage.sync`.
+- ✅ Live matching against the saved patterns: a quick tap of the exact chord fires the signal; the same key without its chord partner does *not*; the exact chord held for 900ms (simulating a scrub) does *not*; a single-key "previous" still fires correctly.
+- ✅ The relayed signal was confirmed to actually reach the Snap Count tab and drive its recording start/stop logic (mocked mic calls, since headless Chromium has no real microphone).
+- ⚠️ **Not verified here**: an actual hudl.com page's real DOM/event behavior (this sandbox has no access to a real Hudl account to test against — the domain mapping only proves the extension's targeting and messaging logic, not anything about Hudl's actual page), and the "Allow access to file URLs" flow, which needs a human clicking through `chrome://extensions`.

@@ -21,7 +21,9 @@ On Windows there's no equivalent permission dialog — the global key hook shoul
 
 ## Configuring which keys count as "next/prev"
 
-Hudl's own keyboard shortcuts can vary by which Hudl product/view you're in. Defaults are the **Right/Left arrow keys**. To change them, use the **Snap Count → Edit Hudl sync keys…** menu item, which opens `hudl-sync-keys.json` in your file manager. Edit the `keys` array (valid values right now: `ArrowRight`, `ArrowLeft`, `ArrowUp`, `ArrowDown`, `Space`, `PageUp`, `PageDown`) and restart the app.
+Defaults are a quick tap of the **Right/Left arrow keys**, which matches Hudl's own documented shortcuts. If you're using a real Hudl remote (or any dedicated clicker), it may send more than one key at once for each button — some remotes are deliberately built that way to prevent cheap look-alike clickers from working as substitutes. Rather than guessing, use **Snap Count → Program Hudl remote…** from the menu: it opens a small window that asks you to press Next, then Previous, on your actual remote, and learns exactly what keys it sent — a single key or a whole combination. Runs system-wide, so you don't need to click into any particular window first; just press the button.
+
+For manual editing instead, **Snap Count → Edit Hudl sync keys file…** opens `hudl-sync-keys.json` directly. Its shape is `{"next": ["ArrowRight"], "previous": ["ArrowLeft"], "tapMaxMs": 550}` — `next`/`previous` are arrays of simultaneously-held keys (one entry for a single key, more for a chord), and `tapMaxMs` is how long a press can last before it's treated as a hold (scrub) instead of a tap. Restart the app after editing by hand.
 
 ## Turning it on inside the app
 
@@ -31,8 +33,9 @@ The key hook runs the moment the app launches, but Snap Count only *reacts* to i
 
 Built and reasoned through carefully, but only partially testable outside a real desktop session:
 - ✅ App boots, loads the Snap Count page, and the save/backup/export IPC calls work (verified headlessly).
-- ✅ The postMessage bridge contract itself is verified against the app's listener (see the main repo's test notes).
-- ⚠️ **Not verified here**: the actual global key hook picking up a real keypress while a real Hudl tab has real focus, and the macOS permission-prompt flow. That needs to be confirmed by hand on an actual Mac and Windows machine — this sandbox has no real desktop session or physical keyboard to test against.
+- ✅ The postMessage bridge contract itself is verified against the app's listener.
+- ✅ The chord-matching and tap-vs-hold algorithm in `main.js` (`onHudlKeyDown`/`onHudlKeyUp`) is line-for-line the same logic already fully verified end-to-end on the browser extension side (real chord capture, exact-combination matching, scrub-hold rejection) — same code shape, just driven by `uiohook-napi` events instead of DOM `KeyboardEvent`s. The `uiohook-napi` key-code constants (`UiohookKey.ArrowRight` etc.) it depends on were independently confirmed to match what the code expects.
+- ⚠️ **Not verified here**: an actual Electron window launching (this sandbox's network policy blocks GitHub release downloads, which is where Electron's own binary comes from — Electron itself couldn't be installed), a real global keypress being picked up while a real Hudl tab has focus, the calibration window's capture flow end-to-end, and the macOS permission-prompt flow. Those need a human on an actual Mac/Windows machine.
 
 ## Packaging a real installer
 

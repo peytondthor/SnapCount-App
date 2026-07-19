@@ -21,6 +21,9 @@
     "files": [
       "main.js",
       "preload.js",
+      "calibrate.html",
+      "calibrate-preload.js",
+      "calibrate-renderer.js",
       "../SnapCount-Browser 07:16.html"
     ],
     "mac": {

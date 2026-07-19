@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <title>Snap Count — Hudl Key Sync</title>
 <style>
-  body{width:280px;margin:0;background:#161D1A;color:#EAEFEA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px}
+  body{width:290px;margin:0;background:#161D1A;color:#EAEFEA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px}
   .head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #283330}
   .logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(150deg,#FFD84F,#F2B500);color:#15130a;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
   .title{font-weight:700;font-size:14px}
@@ -14,11 +14,14 @@
   .dot{width:8px;height:8px;border-radius:50%;background:#5C6863}
   .status.live .dot{background:#4FB477}
   .status.live{color:#4FB477;border-color:#4FB477}
-  .lab{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8A9590;margin:0 0 8px}
-  .keys{display:flex;flex-direction:column;gap:7px;margin-bottom:14px}
-  .keyrow{display:flex;align-items:center;gap:8px}
-  .keyrow input{accent-color:#F2B500}
-  .note{font-size:11px;color:#8A9590;line-height:1.5;border-top:1px solid #283330;padding-top:12px}
+  .calbtn{display:block;width:100%;text-align:center;text-decoration:none;box-sizing:border-box;background:linear-gradient(150deg,#FFD84F,#F2B500);color:#15130a;font-weight:700;font-size:13px;padding:11px;border-radius:9px;margin-bottom:6px;cursor:pointer;border:0}
+  .calnote{font-size:11px;color:#8A9590;line-height:1.5;margin-bottom:16px}
+  .lab{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8A9590;margin:0 0 8px;border-top:1px solid #283330;padding-top:14px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  select{background:#0E1311;color:#EAEFEA;border:1px solid #324039;border-radius:6px;padding:5px 6px;font-size:12px}
+  .current{font-size:11px;color:#8A9590;margin-top:8px}
+  .current b{color:#FFD84F}
+  .note{font-size:11px;color:#8A9590;line-height:1.5;border-top:1px solid #283330;padding-top:12px;margin-top:14px}
 </style>
 </head>
 <body>
@@ -28,17 +31,15 @@
   </div>
   <div class="body">
     <div class="status" id="status"><span class="dot"></span><span id="statusText">No signal from Hudl yet</span></div>
-    <div class="lab">Which keys count as next/prev?</div>
-    <div class="keys">
-      <label class="keyrow"><input type="checkbox" data-key="ArrowRight" /> Right arrow</label>
-      <label class="keyrow"><input type="checkbox" data-key="ArrowLeft" /> Left arrow</label>
-      <label class="keyrow"><input type="checkbox" data-key="ArrowUp" /> Up arrow</label>
-      <label class="keyrow"><input type="checkbox" data-key="ArrowDown" /> Down arrow</label>
-      <label class="keyrow"><input type="checkbox" data-key="Space" /> Spacebar</label>
-      <label class="keyrow"><input type="checkbox" data-key="PageUp" /> Page Up</label>
-      <label class="keyrow"><input type="checkbox" data-key="PageDown" /> Page Down</label>
-    </div>
-    <div class="note">Hudl's own default is a <b>quick tap</b> of Right/Left arrow for next/previous play &mdash; holding the key scrubs instead, and this only reacts to a genuine tap so scrubbing won't trigger it. Open a Hudl tab and a Snap Count tab, turn on <b>Hudl key sync</b> in Snap Count's Settings, then tap one of the keys above while Hudl is focused.</div>
+    <button class="calbtn" id="openCalibrate">Program my remote automatically →</button>
+    <div class="calnote">Recommended, especially for Hudl's own remote — press each button once and Snap Count learns exactly what it sends, chord or single key.</div>
+
+    <div class="lab">Or set it manually (single key only)</div>
+    <div class="row"><span>Next play</span><select id="selNext"></select></div>
+    <div class="row"><span>Previous play</span><select id="selPrev"></select></div>
+    <div class="current" id="current"></div>
+
+    <div class="note">Hudl's own default is a <b>quick tap</b> of Right/Left arrow &mdash; holding either key scrubs instead, and this only reacts to a genuine tap so scrubbing never triggers it.</div>
   </div>
   <script src="popup.js"></script>
 </body>
