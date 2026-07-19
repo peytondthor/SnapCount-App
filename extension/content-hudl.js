@@ -19,18 +19,43 @@
     ' ': 'Space', PageUp: 'PageUp', PageDown: 'PageDown',
     Control: 'Control', Shift: 'Shift', Alt: 'Alt', Meta: 'Meta',
   };
+  const CAPTURE_TIMEOUT_MS = 30000;
   let cfg = { ...DEFAULTS };
   let capturing = null; // null, or 'next' / 'previous' while a calibration capture is in progress
+  let captureTimer = null;
 
   const held = new Set();
   const gestureMax = new Set();
   let gestureStart = null;
 
+  // chrome.runtime.sendMessage REJECTS when no listener is awake, but it
+  // THROWS synchronously when the extension has been reloaded/updated while
+  // this page stayed open ("Extension context invalidated") — so both the
+  // .catch and the try/catch are load-bearing here.
+  function send(msg) {
+    try { chrome.runtime.sendMessage(msg).catch(() => {}); } catch (e) { /* orphaned content script */ }
+  }
+
+  function clearGesture() {
+    held.clear();
+    gestureMax.clear();
+    gestureStart = null;
+  }
+
+  function stopCapture() {
+    capturing = null;
+    if (captureTimer) { clearTimeout(captureTimer); captureTimer = null; }
+  }
+
   function loadCfg() {
-    chrome.storage.sync.get(DEFAULTS, (items) => { cfg = { ...DEFAULTS, ...items }; });
+    try {
+      chrome.storage.sync.get(DEFAULTS, (items) => { cfg = { ...DEFAULTS, ...items }; });
+    } catch (e) { /* orphaned content script */ }
   }
   loadCfg();
-  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'sync') loadCfg(); });
+  try {
+    chrome.storage.onChanged.addListener((changes, area) => { if (area === 'sync') loadCfg(); });
+  } catch (e) { /* orphaned content script */ }
 
   function keyLabelFor(e) {
     return KEY_LABEL[e.key] || (e.key && e.key.length === 1 ? e.key.toUpperCase() : null);
@@ -65,8 +90,8 @@
 
     if (capturing) {
       const target = capturing;
-      capturing = null;
-      chrome.runtime.sendMessage({ type: 'snapcount-hudl-captured', target, keys: snapshot }).catch(() => {});
+      stopCapture();
+      send({ type: 'snapcount-hudl-captured', target, keys: snapshot });
       return;
     }
 
@@ -74,21 +99,31 @@
     const nextKeys = (cfg.hudlNextKeys || DEFAULTS.hudlNextKeys).slice().sort();
     const prevKeys = (cfg.hudlPrevKeys || DEFAULTS.hudlPrevKeys).slice().sort();
     if (setsEqual(snapshot, nextKeys)) {
-      chrome.runtime.sendMessage({ type: 'snapcount-hudl-navkey', key: 'next' }).catch(() => {});
+      send({ type: 'snapcount-hudl-navkey', key: 'next' });
     } else if (setsEqual(snapshot, prevKeys)) {
-      chrome.runtime.sendMessage({ type: 'snapcount-hudl-navkey', key: 'previous' }).catch(() => {});
+      send({ type: 'snapcount-hudl-navkey', key: 'previous' });
     }
   }, true);
 
+  // If the tab loses focus mid-press, the matching keyup never arrives —
+  // without this, that key would look "held" forever and poison every
+  // later gesture with stale keys.
+  window.addEventListener('blur', clearGesture, true);
+
   chrome.runtime.onMessage.addListener((msg) => {
-    if (msg && msg.type === 'snapcount-hudl-capture-start') {
+    if (!msg) return;
+    if (msg.type === 'snapcount-hudl-capture-start') {
       capturing = msg.target;
-      held.clear();
-      gestureMax.clear();
-      gestureStart = null;
+      clearGesture();
+      if (captureTimer) clearTimeout(captureTimer);
+      // Auto-expire so an abandoned calibration can't silently eat the next
+      // real keystroke half a film session later.
+      captureTimer = setTimeout(stopCapture, CAPTURE_TIMEOUT_MS);
+    } else if (msg.type === 'snapcount-hudl-capture-cancel') {
+      stopCapture();
     }
   });
 
   // Let the background worker know a Hudl tab is present, for status displays.
-  chrome.runtime.sendMessage({ type: 'snapcount-hudl-active' }).catch(() => {});
+  send({ type: 'snapcount-hudl-active' });
 })();

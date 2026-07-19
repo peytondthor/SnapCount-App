@@ -1,5 +1,5 @@
 // Service worker: relays messages between the Hudl tab's content script, the
-// Snap Count tab's bridge content script, and the popup/calibration page.
+// Snap Count tab's bridge content script, and the popup/calibration pages.
 let lastHudlSignalAt = 0;
 
 function forwardToHudlTabs(msg) {
@@ -30,15 +30,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return;
   }
 
-  // Calibration: the calibrate page asks us to put the Hudl tab's content
-  // script into capture mode for one gesture.
-  if (msg.type === 'snapcount-hudl-capture-start') {
-    forwardToHudlTabs({ type: 'snapcount-hudl-capture-start', target: msg.target });
+  // Calibration: the calibrate page asks us to arm (or disarm) capture mode
+  // in every Hudl tab's content script.
+  if (msg.type === 'snapcount-hudl-capture-start' || msg.type === 'snapcount-hudl-capture-cancel') {
+    forwardToHudlTabs(msg);
     return;
   }
 
-  // Calibration: the Hudl tab reports back what it captured. Broadcast to
-  // the extension's own pages (the calibrate tab is listening for this).
+  // Calibration: a Hudl tab reports what it captured. Extension pages (the
+  // calibrate tab) already receive content-script messages directly; this
+  // re-broadcast just covers the case where the direct delivery raced a
+  // service-worker wake-up. Duplicate delivery is harmless — the calibrate
+  // page ignores a capture for a step it isn't listening on.
   if (msg.type === 'snapcount-hudl-captured') {
     chrome.runtime.sendMessage(msg).catch(() => {});
     return;

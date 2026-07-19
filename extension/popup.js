@@ -1,27 +1,46 @@
 const SINGLE_KEY_OPTIONS = ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Space', 'PageUp', 'PageDown'];
-const KEY_DISPLAY = { ArrowRight: '→ Right', ArrowLeft: '← Left', ArrowUp: '↑ Up', ArrowDown: '↓ Down', Space: 'Spacebar', PageUp: 'Page Up', PageDown: 'Page Down' };
+const KEY_DISPLAY = { ArrowRight: '→ Right', ArrowLeft: '← Left', ArrowUp: '↑ Up', ArrowDown: '↓ Down', Space: 'Space', PageUp: 'Pg Up', PageDown: 'Pg Dn' };
 const DEFAULTS = { hudlNextKeys: ['ArrowRight'], hudlPrevKeys: ['ArrowLeft'] };
 
-function displayKeys(keys) {
-  return (keys || []).map((k) => KEY_DISPLAY[k] || k).join(' + ');
+// Captured key names can be arbitrary characters (a remote could send
+// anything) — always render them via textContent, never innerHTML.
+function renderKeyChips(el, keys) {
+  el.textContent = '';
+  (keys || []).forEach((k, i) => {
+    if (i > 0) {
+      const plus = document.createElement('span');
+      plus.className = 'plus';
+      plus.textContent = '+';
+      el.appendChild(plus);
+    }
+    const kbd = document.createElement('kbd');
+    kbd.textContent = KEY_DISPLAY[k] || k;
+    el.appendChild(kbd);
+  });
 }
 
 const selNext = document.getElementById('selNext');
 const selPrev = document.getElementById('selPrev');
-SINGLE_KEY_OPTIONS.forEach((k) => {
-  selNext.add(new Option(KEY_DISPLAY[k], k));
-  selPrev.add(new Option(KEY_DISPLAY[k], k));
+[selNext, selPrev].forEach((sel) => {
+  SINGLE_KEY_OPTIONS.forEach((k) => sel.add(new Option(KEY_DISPLAY[k], k)));
+  const combo = new Option('Programmed combo', '__combo');
+  combo.disabled = true;
+  combo.hidden = true;
+  sel.add(combo);
 });
 
+function reflectSelect(sel, keys) {
+  if (keys.length === 1 && SINGLE_KEY_OPTIONS.includes(keys[0])) sel.value = keys[0];
+  else sel.value = '__combo';
+}
+
 function renderCurrent(items) {
-  document.getElementById('current').innerHTML =
-    'Currently: next = <b>' + displayKeys(items.hudlNextKeys) + '</b>, previous = <b>' + displayKeys(items.hudlPrevKeys) + '</b>';
-  // Only reflect a chosen value in the dropdown if it's a single, known key —
-  // a captured chord (e.g. Control + Right) can't be represented there.
-  const nk = items.hudlNextKeys || [];
-  const pk = items.hudlPrevKeys || [];
-  if (nk.length === 1 && SINGLE_KEY_OPTIONS.includes(nk[0])) selNext.value = nk[0];
-  if (pk.length === 1 && SINGLE_KEY_OPTIONS.includes(pk[0])) selPrev.value = pk[0];
+  const nk = items.hudlNextKeys && items.hudlNextKeys.length ? items.hudlNextKeys : DEFAULTS.hudlNextKeys;
+  const pk = items.hudlPrevKeys && items.hudlPrevKeys.length ? items.hudlPrevKeys : DEFAULTS.hudlPrevKeys;
+  renderKeyChips(document.getElementById('mapNext'), nk);
+  renderKeyChips(document.getElementById('mapPrev'), pk);
+  reflectSelect(selNext, nk);
+  reflectSelect(selPrev, pk);
 }
 
 chrome.storage.sync.get(DEFAULTS, renderCurrent);
@@ -29,21 +48,30 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'sync') chrome.storage.sync.get(DEFAULTS, renderCurrent);
 });
 
-selNext.addEventListener('change', () => chrome.storage.sync.set({ hudlNextKeys: [selNext.value] }));
-selPrev.addEventListener('change', () => chrome.storage.sync.set({ hudlPrevKeys: [selPrev.value] }));
+selNext.addEventListener('change', () => { if (selNext.value !== '__combo') chrome.storage.sync.set({ hudlNextKeys: [selNext.value] }); });
+selPrev.addEventListener('change', () => { if (selPrev.value !== '__combo') chrome.storage.sync.set({ hudlPrevKeys: [selPrev.value] }); });
 
 document.getElementById('openCalibrate').addEventListener('click', () => {
   chrome.tabs.create({ url: chrome.runtime.getURL('calibrate.html') });
 });
 
+function setStatusRow(rowId, valId, state, text) {
+  const row = document.getElementById(rowId);
+  row.classList.remove('on', 'warn');
+  if (state) row.classList.add(state);
+  document.getElementById(valId).textContent = text;
+}
+
 function refreshStatus() {
+  chrome.tabs.query({ url: ['*://*.hudl.com/*'] }, (tabs) => {
+    if (tabs && tabs.length) setStatusRow('rowTab', 'valTab', 'on', tabs.length === 1 ? 'Open' : tabs.length + ' open');
+    else setStatusRow('rowTab', 'valTab', 'warn', 'Not open');
+  });
   chrome.runtime.sendMessage({ type: 'snapcount-get-status' }, (resp) => {
-    const el = document.getElementById('status');
-    const text = document.getElementById('statusText');
-    if (!resp) return;
+    if (chrome.runtime.lastError || !resp) return;
     const live = resp.lastHudlSignalAt && Date.now() - resp.lastHudlSignalAt < 8000;
-    el.classList.toggle('live', !!live);
-    text.textContent = live ? 'Receiving key presses from Hudl' : 'No signal from Hudl yet';
+    if (live) setStatusRow('rowSig', 'valSig', 'on', 'Receiving');
+    else setStatusRow('rowSig', 'valSig', null, 'Nothing yet');
   });
 }
 refreshStatus();

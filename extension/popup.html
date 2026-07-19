@@ -4,42 +4,86 @@
 <meta charset="utf-8" />
 <title>Snap Count — Hudl Key Sync</title>
 <style>
-  body{width:290px;margin:0;background:#161D1A;color:#EAEFEA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px}
-  .head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #283330}
-  .logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(150deg,#FFD84F,#F2B500);color:#15130a;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
-  .title{font-weight:700;font-size:14px}
-  .sub{color:#8A9590;font-size:11px;margin-top:1px}
-  .body{padding:14px 16px}
-  .status{display:flex;align-items:center;gap:8px;font-size:12px;padding:8px 10px;border-radius:8px;border:1px solid #324039;margin-bottom:14px}
-  .dot{width:8px;height:8px;border-radius:50%;background:#5C6863}
-  .status.live .dot{background:#4FB477}
-  .status.live{color:#4FB477;border-color:#4FB477}
-  .calbtn{display:block;width:100%;text-align:center;text-decoration:none;box-sizing:border-box;background:linear-gradient(150deg,#FFD84F,#F2B500);color:#15130a;font-weight:700;font-size:13px;padding:11px;border-radius:9px;margin-bottom:6px;cursor:pointer;border:0}
-  .calnote{font-size:11px;color:#8A9590;line-height:1.5;margin-bottom:16px}
-  .lab{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8A9590;margin:0 0 8px;border-top:1px solid #283330;padding-top:14px}
-  .row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-  select{background:#0E1311;color:#EAEFEA;border:1px solid #324039;border-radius:6px;padding:5px 6px;font-size:12px}
-  .current{font-size:11px;color:#8A9590;margin-top:8px}
-  .current b{color:#FFD84F}
-  .note{font-size:11px;color:#8A9590;line-height:1.5;border-top:1px solid #283330;padding-top:12px;margin-top:14px}
+  :root{
+    --ink:#0E1311;--panel:#161D1A;--panel2:#1B2421;--chalk:#EAEFEA;--muted:#8A9590;--faint:#7E8B85;
+    --line:#283330;--line2:#324039;--accent:#F2B500;--accent2:#FFD84F;--accent-text:#FFD23F;
+    --go:#4FB477;--warn:#F2A341;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{width:312px;margin:0;background:var(--ink);color:var(--chalk);font:13px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  button,select{font:inherit}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+  .head{display:flex;align-items:center;gap:11px;padding:15px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+  .logo{width:32px;height:32px;border-radius:9px;background:linear-gradient(150deg,var(--accent2),var(--accent) 60%,#E2A800);color:#15130a;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 4px 12px -4px rgba(242,181,0,.5)}
+  .title{font-weight:700;font-size:14px;letter-spacing:.01em}
+  .sub{color:var(--faint);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;margin-top:2px}
+
+  .body{padding:14px 16px 16px}
+
+  .statuscard{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:4px 12px;margin-bottom:14px}
+  .strow{display:flex;align-items:center;gap:9px;padding:8px 0}
+  .strow + .strow{border-top:1px solid var(--line)}
+  .sdot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:0 0 auto;transition:background .2s}
+  .strow.on .sdot{background:var(--go);box-shadow:0 0 8px rgba(79,180,119,.55)}
+  .strow.warn .sdot{background:var(--warn)}
+  .slab{color:var(--muted);font-size:12px}
+  .sval{margin-left:auto;font-size:12px;color:var(--chalk);text-align:right}
+  .strow.on .sval{color:var(--go)}
+  .strow.warn .sval{color:var(--warn)}
+
+  .calbtn{display:block;width:100%;text-align:center;border:0;border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer;
+    background:linear-gradient(150deg,var(--accent2),var(--accent) 60%,#E2A800);color:#15130a;font-weight:700;font-size:13.5px;
+    box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 6px 16px -8px rgba(242,181,0,.55);transition:filter .15s,transform .08s}
+  .calbtn:hover{filter:brightness(1.06)}
+  .calbtn:active{transform:scale(.985)}
+  .calnote{font-size:11px;color:var(--faint);line-height:1.55;margin-bottom:16px}
+
+  .lab{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:0 0 9px;border-top:1px solid var(--line);padding-top:14px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .row span{color:var(--muted);font-size:12.5px}
+  select{background:var(--panel2);color:var(--chalk);border:1px solid var(--line2);border-radius:7px;padding:6px 8px;font-size:12px;cursor:pointer;transition:border-color .15s}
+  select:hover{border-color:var(--accent)}
+
+  .mapping{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:11px 12px}
+  .maprow{display:flex;align-items:center;gap:8px;min-height:26px}
+  .maprow + .maprow{margin-top:7px}
+  .maplab{flex:0 0 62px;color:var(--faint);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+  .mapkeys{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  kbd{font:600 11px var(--mono);color:var(--accent-text);background:var(--panel2);border:1px solid var(--line2);border-bottom-width:2px;border-radius:6px;padding:2.5px 8px;white-space:nowrap}
+  .plus{color:var(--faint);font-size:11px}
+
+  .note{font-size:11px;color:var(--faint);line-height:1.6;border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+  .note b{color:var(--muted);font-weight:600}
+
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
   <div class="head">
     <div class="logo">SC</div>
-    <div><div class="title">Hudl Key Sync</div><div class="sub">for Snap Count</div></div>
+    <div><div class="title">Hudl Key Sync</div><div class="sub">Snap Count companion</div></div>
   </div>
   <div class="body">
-    <div class="status" id="status"><span class="dot"></span><span id="statusText">No signal from Hudl yet</span></div>
-    <button class="calbtn" id="openCalibrate">Program my remote automatically →</button>
-    <div class="calnote">Recommended, especially for Hudl's own remote — press each button once and Snap Count learns exactly what it sends, chord or single key.</div>
+    <div class="statuscard">
+      <div class="strow" id="rowTab"><span class="sdot"></span><span class="slab">Hudl tab</span><span class="sval" id="valTab">Checking…</span></div>
+      <div class="strow" id="rowSig"><span class="sdot"></span><span class="slab">Key signal</span><span class="sval" id="valSig">Nothing yet</span></div>
+    </div>
 
-    <div class="lab">Or set it manually (single key only)</div>
+    <button class="calbtn" id="openCalibrate">Program my remote →</button>
+    <div class="calnote">Recommended, especially for Hudl's own remote — press each button once and Snap Count learns exactly what it sends, single key or combination.</div>
+
+    <div class="lab">Manual setup — single key</div>
     <div class="row"><span>Next play</span><select id="selNext"></select></div>
     <div class="row"><span>Previous play</span><select id="selPrev"></select></div>
-    <div class="current" id="current"></div>
 
-    <div class="note">Hudl's own default is a <b>quick tap</b> of Right/Left arrow &mdash; holding either key scrubs instead, and this only reacts to a genuine tap so scrubbing never triggers it.</div>
+    <div class="mapping">
+      <div class="maprow"><span class="maplab">Next</span><span class="mapkeys" id="mapNext"></span></div>
+      <div class="maprow"><span class="maplab">Prev</span><span class="mapkeys" id="mapPrev"></span></div>
+    </div>
+
+    <div class="note"><b>Quick tap</b> = next/previous play. <b>Holding</b> a key fast-forwards or rewinds in Hudl — Snap Count knows the difference and never fires while you scrub.</div>
   </div>
   <script src="popup.js"></script>
 </body>

@@ -2,6 +2,18 @@ const KEY_DISPLAY = { ArrowRight: '→ Right', ArrowLeft: '← Left', ArrowUp: '
 function displayKeys(keys) {
   return keys.map((k) => KEY_DISPLAY[k] || k).join(' + ');
 }
+// Key names come from whatever the remote physically sent — treat them as
+// untrusted text and only ever render via textContent, never innerHTML.
+function setCapturedText(container, keys) {
+  container.textContent = '';
+  const label = document.createElement('span');
+  label.textContent = 'Captured: ';
+  container.appendChild(label);
+  const kd = document.createElement('span');
+  kd.className = 'keys';
+  kd.textContent = displayKeys(keys);
+  container.appendChild(kd);
+}
 
 const captured = { next: null, previous: null };
 let listeningFor = null;
@@ -44,14 +56,21 @@ window.hudlCalibrate.onResult(({ target, keys }) => {
   listeningFor = null;
   const ui = target === 'next' ? nextUi : prevUi;
   ui.box.className = 'capturebox got';
-  ui.text.innerHTML = 'Captured: <span class="keys">' + displayKeys(keys) + '</span>';
+  setCapturedText(ui.text, keys);
   ui.useBtn.disabled = false;
 });
 
 function finish() {
   window.hudlCalibrate.save(captured.next, captured.previous).then(() => {
-    document.getElementById('summary').innerHTML =
-      'Next play: <b>' + displayKeys(captured.next) + '</b><br>Previous play: <b>' + displayKeys(captured.previous) + '</b>';
+    const summary = document.getElementById('summary');
+    summary.textContent = '';
+    [['Next play: ', captured.next], ['Previous play: ', captured.previous]].forEach(([label, keys], i) => {
+      if (i > 0) summary.appendChild(document.createElement('br'));
+      summary.appendChild(document.createTextNode(label));
+      const b = document.createElement('b');
+      b.textContent = displayKeys(keys);
+      summary.appendChild(b);
+    });
     setPanel('done');
   });
 }
