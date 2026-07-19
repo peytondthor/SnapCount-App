@@ -125,9 +125,26 @@ async function startHudlKeyHook() {
     try { systemPreferences.isTrustedAccessibilityClient(true); } catch (e) {}
   }
   await loadHudlKeyConfig();
+  // Hudl's own shortcuts use the SAME key for two different things depending
+  // on how long it's held: a quick tap of Right/Left moves to the next/prev
+  // play, while holding it scrubs fast forward/rewind. uiohook has no
+  // built-in "is this a repeat" flag the way DOM KeyboardEvent does, so we
+  // track press-start time ourselves and only relay on release, and only if
+  // it was released quickly — otherwise every OS auto-repeat tick during a
+  // held scrub would spuriously fire a "next play" signal.
+  const TAP_MAX_MS = 450;
+  const pressedAt = {};
   uIOhook.on('keydown', (e) => {
     const name = keyNameFromCode(e.keycode);
     if (!name || !hudlKeys.includes(name)) return;
+    if (pressedAt[name] == null) pressedAt[name] = Date.now();
+  });
+  uIOhook.on('keyup', (e) => {
+    const name = keyNameFromCode(e.keycode);
+    if (!name || pressedAt[name] == null) return;
+    const heldMs = Date.now() - pressedAt[name];
+    delete pressedAt[name];
+    if (heldMs > TAP_MAX_MS) return;
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('hudl-nav-key', name);
     }
