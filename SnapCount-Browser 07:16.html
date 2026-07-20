@@ -6,13 +6,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Snap Count &mdash; Voice Film Tagging for Football Coaches</title>
 <meta name="description" content="Tag football film by voice, in your program's own language, then export straight back into Hudl. Built for coaches who want a full game broken down in minutes, not hours." />
-<meta name="theme-color" content="#0E1311" />
+<meta name="theme-color" content="#0C1410" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F2B500'/%3E%3Ctext x='32' y='45' font-family='Arial' font-size='33' font-weight='bold' text-anchor='middle' fill='%2315130a'%3ESC%3C/text%3E%3C/svg%3E" />
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Saira:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap');
-  :root{--ink:#0E1311;--panel:#161D1A;--panel2:#1B2421;--chalk:#EAEFEA;--muted:#8A9590;--faint:#7E8B85;--line:#283330;--line2:#324039;--live:#E2483D;--go:#4FB477;--warn:#F2A341;
+  @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+  :root{--ink:#0C1410;--panel:#152119;--panel2:#1B2A20;--chalk:#F4F7F1;--muted:#94A398;--faint:#7E8D83;--line:#263529;--line2:#33473B;--live:#E2483D;--go:#4FB477;--warn:#F2A341;
     --accent:#F2B500;--accent-soft:rgba(242,181,0,.14);--accent-line:rgba(242,181,0,.4);
-    --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;--disp:'Saira Condensed',system-ui,sans-serif;--body:'Saira',system-ui,sans-serif;}
+    --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;--disp:'Oswald',system-ui,sans-serif;--body:'Barlow',system-ui,sans-serif;}
   *{box-sizing:border-box} html,body{margin:0}
   body{background:radial-gradient(1200px 320px at 50% -120px,var(--accent-soft),transparent 70%),var(--ink);color:var(--chalk);font-family:var(--body);-webkit-font-smoothing:antialiased;line-height:1.45;transition:background .35s}
   .wrap{max-width:1200px;margin:0 auto;padding:20px 20px 64px}
@@ -699,6 +699,85 @@
   #printSheet{display:none}
   html{scroll-padding-top:96px}
   @media(max-width:520px){html{scroll-padding-top:78px}}
+
+  /* ===== v20: game-day redesign — scoreboard header, drive bar, one hero ===== */
+  body{letter-spacing:.005em}
+  #stepText{font-size:12.5px;color:var(--faint);max-width:64ch;margin-top:2px}
+
+  /* schedule strip */
+  .games{gap:9px;margin:18px 0 6px}
+  .gtitle{letter-spacing:.2em}
+  .gchip{background:var(--panel);border-radius:10px;padding:8px 14px;font-size:12.5px;transition:border-color .15s,color .15s,background .15s}
+  .gchip.on{background:var(--accent);border-color:var(--accent);color:#15130a;font-weight:700}
+  .gchip.on .pc{color:#15130a;opacity:.7}
+  .gchip.on .gx{color:#15130a;opacity:.6}
+  .gchip.on .gx:hover{color:var(--live);opacity:1}
+  .gnew{border-radius:10px}
+
+  /* scoreboard game header */
+  .gamehead{position:relative;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line2);border-radius:14px;padding:15px 18px 17px;margin:16px 0 14px;overflow:hidden;box-shadow:0 1px 0 var(--edge) inset,0 16px 42px -20px rgba(0,0,0,.75)}
+  .gamehead::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,#FFD84F,var(--accent))}
+  .gh-top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding-left:6px}
+  .gh-kick{font-family:var(--mono);font-size:10px;letter-spacing:.26em;text-transform:uppercase;color:var(--accent-text)}
+  .gamehead #bannerName{font-family:var(--disp);font-weight:600;text-transform:uppercase;letter-spacing:.045em;font-size:21px;color:var(--chalk);line-height:1.15}
+  .gh-src{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--faint)}
+  .gh-drive{display:flex;align-items:center;gap:14px;margin-top:13px;padding-left:6px}
+
+  /* the drive bar — tagging progress as field position */
+  .drivefield{position:relative;display:block;flex:1;height:16px;border-radius:5px;border:1px solid var(--line2);overflow:visible;
+    background:
+      linear-gradient(90deg,rgba(242,181,0,.16) 0 3%,transparent 3% 97%,rgba(242,181,0,.16) 97%),
+      repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(244,247,241,.18) calc(10% - 1px) 10%),
+      var(--ink)}
+  .df-fill{position:absolute;display:block;left:0;top:0;bottom:0;width:0;border-radius:4px 0 0 4px;background:linear-gradient(90deg,rgba(242,181,0,.10),rgba(242,181,0,.38));transition:width .45s ease}
+  .df-ball{position:absolute;display:block;top:50%;left:0;width:12px;height:12px;transform:translate(-50%,-50%) rotate(45deg);border-radius:3px;background:linear-gradient(150deg,#FFD84F,var(--accent));box-shadow:0 0 10px rgba(242,181,0,.55);transition:left .45s ease}
+  .df-label{font-family:var(--mono);font-size:11.5px;color:var(--muted);white-space:nowrap;flex:0 0 auto}
+  .drivefield.sm{height:11px}
+  .drivefield.sm .df-ball{width:9px;height:9px}
+
+  /* one gold hero */
+  #startTagBar{margin:0 0 18px}
+  .starttag{font-size:20px;letter-spacing:.08em;padding:19px;border-radius:15px}
+  .starthint{margin-top:9px}
+
+  /* quiet clipboard drawers */
+  .dropsec{border-radius:15px}
+  .dropsec>summary{padding:16px 19px;font-size:16px}
+  .dropsec>summary .ds-chev{width:26px;height:26px;border-radius:8px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;font-size:11px;flex:0 0 auto}
+
+  /* play counter reads like a scoreboard */
+  .nav .pos{font-size:14px;letter-spacing:.05em;color:var(--muted)}
+  .nav .pos b{font-family:var(--disp);font-weight:700;font-size:27px;color:var(--accent-text);line-height:1;vertical-align:-3px;padding:0 2px}
+
+  /* calm export zone: gold lives on the button, not the box */
+  .exportbanner{border:1px solid var(--line2);box-shadow:0 1px 0 var(--edge) inset,0 18px 44px -20px rgba(0,0,0,.8)}
+
+  /* swipe mode */
+  body.swipemode #swipeView{background:var(--ink)}
+  .swcount{font-size:13px;letter-spacing:.06em;color:var(--muted)}
+  .swcount b{font-family:var(--disp);font-weight:700;font-size:27px;color:var(--accent-text);line-height:1;vertical-align:-3px;padding:0 2px}
+  .swnav{align-items:center;width:100%}
+  .swprog{flex:1;margin:0 8px;min-width:0}
+  .swodkbtn{padding:8px 15px;border-radius:9px}
+  .swprog .drivefield{width:100%}
+  .swprog-t{display:block;font-family:var(--mono);font-size:10.5px;color:var(--go);text-align:center;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* daylight mode variants for the new pieces */
+  body.theme-day .drivefield{background:
+      linear-gradient(90deg,rgba(200,150,10,.18) 0 3%,transparent 3% 97%,rgba(200,150,10,.18) 97%),
+      repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(28,36,32,.25) calc(10% - 1px) 10%),
+      #DFE4DA}
+  body.theme-day .gamehead #bannerName{color:var(--chalk)}
+
+  @media(max-width:600px){
+    .gamehead{padding:12px 13px 14px}
+    .gamehead #bannerName{font-size:16.5px}
+    .gh-src{flex-basis:100%;margin-left:0}
+    .gh-drive{gap:10px;margin-top:11px}
+    .df-label{font-size:10px}
+    .nav .pos b,.swcount b{font-size:22px}
+    .starttag{font-size:17px;padding:16px}
+  }
 </style>
 </head>
 <body>
@@ -826,7 +905,10 @@
 
   <!-- WORKBENCH -->
   <div id="work" style="display:none">
-    <div class="banner"><span class="tag">Tagging</span><b id="bannerName"></b><span class="src" id="bannerSrc"></span></div>
+    <div class="gamehead">
+      <div class="gh-top"><span class="gh-kick">Now tagging</span><b id="bannerName"></b><span class="gh-src" id="bannerSrc"></span></div>
+      <div class="gh-drive"><span class="drivefield" id="driveFieldMain"><i class="df-fill"></i><b class="df-ball"></b></span><span class="df-label" id="driveLabelMain"></span></div>
+    </div>
     <div id="tagview">
     <div id="startTagBar">
       <button class="starttag" id="startTag">&#9658; Start tagging &mdash; play by play</button>
@@ -1278,7 +1360,12 @@ function renderBody(){const g=G(),m=M(),b=$('body'),cols=visibleCols(m);renderGr
   b.querySelectorAll('input').forEach(inp=>{inp.oninput=e=>{const ri=+e.target.dataset.ri,col=e.target.dataset.c;const p=g.plays[ri];p[col]=e.target.value;if(p._prov&&p._prov[col])p._prov[col]='manual';const td=e.target.closest('td');if(td)td.classList.remove('conf-fuzzy','conf-cloud');if(ri===g.cursor)renderObj();scheduleSave();};inp.onfocus=e=>{const ri=+e.target.dataset.ri;if(ri!==g.cursor){g.cursor=ri;renderNav();renderObj();updateWarn();renderBody();}};});
   b.querySelectorAll('[data-ok]').forEach(btn=>btn.onclick=()=>{const i=+btn.dataset.ok;pushUndo();const p=g.plays[i];confirmRow(p);if(p._flag&&!(String(p[UNREC]||'').trim()))p._flag=false;renderBody();renderGridTools();updateWarn();scheduleSave();});
   b.querySelectorAll('.del').forEach(btn=>btn.onclick=()=>{const i=+btn.dataset.del;pushUndo();g.plays.splice(i,1);if(g.cursor>=g.plays.length)g.cursor=Math.max(0,g.plays.length-1);renderBody();renderNav();renderObj();renderTabs();renderGames();updateWarn();});
-  const cr=b.querySelector('tr.cursor');if(cr){if(skipCursorScroll)skipCursorScroll=false;else cr.scrollIntoView({block:'nearest'});}}
+  const cr=b.querySelector('tr.cursor');if(cr){if(skipCursorScroll)skipCursorScroll=false;else cr.scrollIntoView({block:'nearest'});}updateDriveBars();}
+function updateDriveBars(){const el=$('driveFieldMain');if(!el)return;const g=G(),m=M();const lab=$('driveLabelMain');
+  const n=(g&&g.plays.length)||0;const done=n?g.plays.filter(p=>isPlayTagged(m,p)).length:0;const pct=n?Math.round(100*done/n):0;
+  const f=el.querySelector('.df-fill'),ball=el.querySelector('.df-ball');
+  if(f)f.style.width=pct+'%';if(ball)ball.style.left=pct+'%';
+  if(lab)lab.textContent=n?(pct===100?('Drive complete — all '+n+' plays tagged'):(done+' of '+n+' plays tagged')):'';}
 
 /* warning */
 function updateWarn(){const g=G(),p=g&&g.plays[g.cursor];const u=p&&p[UNREC]&&String(p[UNREC]).trim();
@@ -1810,8 +1897,8 @@ function renderSwipe(){const box=$('swipeView');if(!box)return;const g=G(),m=M()
   const _gc=gameCols(g,m);html+='<div class="swfields">'+_gc.map(c=>swField(m,c,p)).join('')+'</div>';html+=swAddBar(g,m);
   if(p[UNREC]&&String(p[UNREC]).trim())html+=swUnrec(m,p);
   html+='</div></div>';
-  const done=g.plays.filter(x=>isPlayTagged(m,x)).length;
-  html+='<div class="swnav"><button class="swnavbtn" id="swPrev"'+(swStep(g,m,g.cursor,-1)<0?' disabled':'')+'>\u2190 Prev</button><div class="swprog">'+Math.round(100*done/n)+'% tagged'+(p._flag?' \u00b7 \u26a0 needs sorting':'')+'</div><button class="swnavbtn" id="swNext"'+(swStep(g,m,g.cursor,1)<0?' disabled':'')+'>Next \u2192</button></div>';
+  const done=g.plays.filter(x=>isPlayTagged(m,x)).length;const swPct=Math.round(100*done/n);
+  html+='<div class="swnav"><button class="swnavbtn" id="swPrev"'+(swStep(g,m,g.cursor,-1)<0?' disabled':'')+'>\u2190 Prev</button><div class="swprog"><span class="drivefield sm"><i class="df-fill" style="width:'+swPct+'%"></i><b class="df-ball" style="left:'+swPct+'%"></b></span><span class="swprog-t">'+swPct+'% tagged'+(p._flag?' \u00b7 \u26a0 needs sorting':'')+'</span></div><button class="swnavbtn" id="swNext"'+(swStep(g,m,g.cursor,1)<0?' disabled':'')+'>Next \u2192</button></div>';
   box.innerHTML=html;swipeAnim='';
   $('swExit').onclick=closeSwipe;$('swRec').onclick=()=>listening?stopMic():startMic();$('swFill').onclick=logCurrent;const _ab=$('swAddBtn');if(_ab)_ab.onclick=()=>{_ab.style.display='none';const s=$('swAddSel');s.style.display='';const hh=document.querySelector('.swaddhint');if(hh)hh.style.display='';s.focus();};$('swUtter').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();logCurrent();}});
   const _saa=$('swAutoAdv');if(_saa)_saa.onchange=e=>{curSettings().swipeAutoAdvance=e.target.checked;scheduleSave();};
