@@ -808,6 +808,10 @@
     .vsw{min-height:62px;font-size:15px;border-radius:12px}
     .vsw small{font-size:8.5px}
   }
+
+  /* ===== v22: live team sync — remote-change pulse ===== */
+  td.cellsync{animation:cellsync 1.4s ease}
+  @keyframes cellsync{0%{background:rgba(242,181,0,.4)}100%{background:transparent}}
 </style>
 </head>
 <body>
@@ -827,7 +831,7 @@
     <span id="saveStatus">Loading...</span>
     <button id="btnBackup" style="display:none">Back up now</button>
     <button id="btnRestore" style="display:none">Restore backup</button>
-    <button id="btnSync" style="display:none">Sync</button>
+    <button id="btnSync">Team sync</button>
     <button id="btnGuide" style="display:none">Guide</button>
     <button id="themeQuick" style="display:none" title="Toggle daylight / night theme">&#9728; Day</button>
     <button id="btnSaveFile">Download season backup</button>
@@ -1569,7 +1573,7 @@ function idbSet(k,v){return idbReady().then(db=>{if(!db)return false;return new 
 function setSaveStatus(t){const el=$('saveStatus');if(el)el.textContent=t;}
 function serialize(){syncCoach();const cc=JSON.parse(JSON.stringify(coaches));Object.keys(cc).forEach(id=>{const PP=cc[id].P||{};Object.keys(PP).forEach(cat=>{(PP[cat].games||[]).forEach(g=>{if(g.film&&g.film.type==='local')g.film=null;});});});return JSON.stringify({v:2,activeCoach,coaches:cc});}
 function applyState(o){if(!o)return;if(o.coaches&&Object.keys(o.coaches).length){coaches=o.coaches;Object.keys(coaches).forEach(id=>{const c=coaches[id];if(!c.P)c.P=freshP();if(!c.side)c.side='offense';if(!c.active)c.active='off_self';if(!c.lastSub)c.lastSub={offense:'off_self',defense:'def_self'};if(!c.name)c.name='Coach';if(typeof c.tutorialSeen==='undefined')c.tutorialSeen=false;if(!c.settings)c.settings=defaultSettings();else{const d=defaultSettings();for(const k in d)if(typeof c.settings[k]==='undefined')c.settings[k]=d[k];}});activeCoach=(o.activeCoach&&coaches[o.activeCoach])?o.activeCoach:Object.keys(coaches)[0];loadCoach(activeCoach);}else if(o.P){const id=newCoach('Coach 1');const c=coaches[id];c.P=o.P;c.side=o.side||'offense';c.active=o.active||'off_self';c.lastSub=o.lastSub||{offense:'off_self',defense:'def_self'};coaches={};coaches[id]=c;activeCoach=id;loadCoach(id);}}
-async function doSave(){const data=serialize();try{if(DESKTOP)await window.snapcount.save(data);else{await idbSet(LSKEY,data);try{localStorage.setItem(LSKEY,data);}catch(e){}if(fsHandle){try{const wr=await fsHandle.createWritable();await wr.write(data);await wr.close();}catch(e){}}}setSaveStatus(DESKTOP?'Saved to disk \u2713':'Saved \u2713');if(typeof cloudPush==='function')cloudPush(data);if(changedSinceBackup&&(forceBackup||Date.now()-lastBackupAt>BACKUP_INTERVAL)){changedSinceBackup=false;forceBackup=false;makeBackup();}}catch(e){setSaveStatus('Save error');}}
+async function doSave(){const data=serialize();try{if(DESKTOP)await window.snapcount.save(data);else{await idbSet(LSKEY,data);try{localStorage.setItem(LSKEY,data);}catch(e){}if(fsHandle){try{const wr=await fsHandle.createWritable();await wr.write(data);await wr.close();}catch(e){}}}setSaveStatus(DESKTOP?'Saved to disk \u2713':'Saved \u2713');if(typeof syncOnSave==='function')syncOnSave();if(changedSinceBackup&&(forceBackup||Date.now()-lastBackupAt>BACKUP_INTERVAL)){changedSinceBackup=false;forceBackup=false;makeBackup();}}catch(e){setSaveStatus('Save error');}}
 function scheduleSave(){changedSinceBackup=true;setSaveStatus('Saving\u2026');clearTimeout(saveTimer);saveTimer=setTimeout(doSave,600);}
 let lastBackupAt=0,changedSinceBackup=false,forceBackup=false;const BACKUP_INTERVAL=5*60*1000,RINGN=12,RINGKEY='snapcount_backups_v1';
 async function makeBackup(){const data=serialize();try{
@@ -2030,43 +2034,184 @@ const _cOff=$('cardOff');if(_cOff)_cOff.onclick=()=>goSide('offense');
 const _cDef=$('cardDef');if(_cDef)_cDef.onclick=()=>goSide('defense');
 const _sBack=$('subBack');if(_sBack)_sBack.onclick=()=>history.back();
 
-/* ===== v9: real-time cross-device sync (Firebase Realtime DB, no SDK) ===== */
-const SYNCKEY='snapcount_sync_v1',DEVKEY='snapcount_device';
-let syncCfg={enabled:false,url:'',code:''},deviceId='',_es=null,_lastCloud='',_applyingRemote=false,_syncStatus='Off';
-function loadSyncCfg(){try{const r=localStorage.getItem(SYNCKEY);if(r)syncCfg=Object.assign(syncCfg,JSON.parse(r));}catch(e){}try{deviceId=localStorage.getItem(DEVKEY)||'';}catch(e){}if(!deviceId){deviceId='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{localStorage.setItem(DEVKEY,deviceId);}catch(e){}}}
+/* ===== v10: two-coach live sync (Firebase Realtime DB, no SDK) =====
+ * One coach tags film; another watches and fixes tags from their own phone.
+ * Design: every field change becomes a small timestamped "op" pushed to
+ * /snapcount/<code>/ops; a full snapshot lives at /snapcount/<code>/state and
+ * is refreshed only when structure changes (new game, columns, tags). All
+ * devices listen on one SSE stream; the initial event on every (re)connect
+ * carries the whole node, which is the catch-up. Merging is last-write-wins
+ * PER FIELD via per-play _syncTs, so two coaches editing different plays (or
+ * different fields) never clobber each other. The local view state \u2014 cursor,
+ * active game, side, per-coach settings \u2014 is never adopted from remote, and
+ * nothing pops up or re-renders under an active recording. */
+const SYNCKEY='snapcount_sync_v1',DEVKEY='snapcount_device',PENDKEY='snapcount_sync_pending';
+let syncCfg={enabled:false,url:'',code:''},deviceId='',_es=null,_syncStatus='off';
+let _syncShadow={},_seenOps={},_pending=[],_lastStructHash='',_snapTimer=null,_flushing=false,_uidN=0;
+let _syncDeferred=[],_syncNeedsRefresh=false,_statsRerenderAt=0,_esRetryTimer=null;
+const SYNC_TEXT={off:'',connecting:'Connecting\u2026',catchup:'Catching up\u2026',connected:'Connected',receiving:'Live \u2014 tags coming in',reconnecting:'Reconnecting\u2026',offline:'Offline \u2014 saved here, will catch up',blocked:'Sync blocked \u2014 check your database rules',badurl:'That web address doesn\u2019t look right',nosse:'Live sync isn\u2019t supported in this browser'};
+let _ts_last=0;function nowTs(){const t=Date.now();_ts_last=Math.max(_ts_last+1,t);return _ts_last;}
+function loadSyncCfg(){try{const r=localStorage.getItem(SYNCKEY);if(r)syncCfg=Object.assign(syncCfg,JSON.parse(r));}catch(e){}try{deviceId=localStorage.getItem(DEVKEY)||'';}catch(e){}if(!deviceId){deviceId='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{localStorage.setItem(DEVKEY,deviceId);}catch(e){}}try{const p=localStorage.getItem(PENDKEY);if(p)_pending=JSON.parse(p)||[];}catch(e){}}
 function saveSyncCfg(){try{localStorage.setItem(SYNCKEY,JSON.stringify({enabled:syncCfg.enabled,url:syncCfg.url,code:syncCfg.code}));}catch(e){}}
-function cloudRef(){return syncCfg.url.replace(/\/+$/,'')+'/snapcount/'+encodeURIComponent(syncCfg.code)+'.json';}
-function setSyncStatus(t){_syncStatus=t;const s=$('syncStat');if(s)s.textContent=t;const b=$('syncBadge');if(b)b.textContent=(syncCfg.enabled?('\u21c4 '+t):'');}
-async function cloudPush(data){if(!syncCfg.enabled||!syncCfg.url||!syncCfg.code)return;if(data===_lastCloud)return;_lastCloud=data;try{await fetch(cloudRef(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data,ts:Date.now(),device:deviceId})});setSyncStatus('Synced \u2713');}catch(e){setSyncStatus('Offline \u2014 will retry');}}
-function handleCloud(ev){let msg;try{msg=JSON.parse(ev.data);}catch(e){return;}const obj=msg&&msg.data;
-  if(obj===null){cloudPush(serialize());return;}
-  if(!obj||obj.data===undefined||obj.device===deviceId)return;
-  let mine='';try{mine=serialize();}catch(e){}
-  if(obj.data===mine){_lastCloud=obj.data;return;}
-  _lastCloud=obj.data;_applyingRemote=true;
-  try{applyState(JSON.parse(obj.data));if(typeof navScreen!=='undefined'&&navScreen==='work')refreshAll();else renderScreen();flash('Synced from another device');setSyncStatus('Updated \u2713');}catch(e){}
-  _applyingRemote=false;}
-function cloudConnect(){cloudDisconnect();if(!syncCfg.enabled||!syncCfg.url||!syncCfg.code){setSyncStatus('Off');return;}
-  if(typeof EventSource==='undefined'){setSyncStatus('Live sync not supported here');return;}
-  setSyncStatus('Connecting\u2026');
-  try{_es=new EventSource(cloudRef());}catch(e){setSyncStatus('Sync URL looks wrong');return;}
+function syncOn(){return !!(syncCfg.enabled&&syncCfg.url&&syncCfg.code);}
+function teamBase(){return syncCfg.url.replace(/\/+$/,'')+'/snapcount/'+encodeURIComponent(syncCfg.code);}
+function teamRef(){return teamBase()+'.json';}
+function stateRef(){return teamBase()+'/state.json';}
+function opsRef(){return teamBase()+'/ops.json';}
+function setSyncStatus(key){_syncStatus=key;const txt=SYNC_TEXT[key]!==undefined?SYNC_TEXT[key]:key;const s=$('syncStat');if(s)s.textContent=txt||'Off';
+  const b=$('syncBadge');if(!b)return;
+  if(!syncOn()||key==='off'){b.style.display='none';b.textContent='';b.className='';return;}
+  const live=(key==='connected'||key==='receiving');
+  b.className='hsyncbadge '+(live?'live':'waiting');b.style.display='inline-flex';
+  b.innerHTML='<span class="hd"></span>'+esc(txt);}
+/* ---- identity: every play gets a stable uid so edits target the right play on every device ---- */
+function ensureUids(){Object.keys(coaches).forEach(cid=>{const c=coaches[cid];Object.keys(c.P||{}).forEach(cat=>{(c.P[cat].games||[]).forEach(g=>{(g.plays||[]).forEach(p=>{if(!p._uid)p._uid='u'+Date.now().toString(36)+(_uidN++).toString(36)+Math.random().toString(36).slice(2,6);});});});});}
+function gameKey(g){return g.week+'|'+g.name;}
+function playFields(p){const out={};Object.keys(p).forEach(k=>{if(k[0]!=='_')out[k]=p[k];});return out;}
+function buildShadow(){const sh={};Object.keys(coaches).forEach(cid=>{const c=coaches[cid];Object.keys(c.P||{}).forEach(cat=>{(c.P[cat].games||[]).forEach(g=>{const gk=gameKey(g);(g.plays||[]).forEach(p=>{if(p._uid)sh[cid+'|'+cat+'|'+gk+'|'+p._uid]=playFields(p);});});});});_syncShadow=sh;}
+function structHash(){try{return JSON.stringify(Object.keys(coaches).sort().map(cid=>{const c=coaches[cid];return [cid,c.name,Object.keys(c.P||{}).sort().map(cat=>{const P=c.P[cat];return [cat,(P.master.columns||[]).map(x=>x.name),Object.keys(P.master.known||{}).sort().map(k=>k+':'+(P.master.known[k]||[]).length),(P.vocab||'').length,(P.games||[]).map(g=>[g.week,g.name,!!g.uploaded,(g.plays||[]).length])];})];}));}catch(e){return '';}}
+/* ---- outgoing: diff current plays against the shadow, emit ops ---- */
+function persistPending(){try{localStorage.setItem(PENDKEY,JSON.stringify(_pending.slice(-2000)));}catch(e){}}
+function sendOp(op){_pending.push(op);persistPending();flushPending();}
+async function flushPending(){if(_flushing||!syncOn()||!_pending.length)return;_flushing=true;
+  try{while(_pending.length){const op=_pending[0];const r=await fetch(opsRef(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(op)});if(!r.ok)throw new Error('http '+r.status);_pending.shift();persistPending();}
+    if(_syncStatus==='offline')setSyncStatus('connected');
+  }catch(e){setSyncStatus('offline');}
+  _flushing=false;}
+function diffAndEmit(){const stillHere={};Object.keys(coaches).forEach(cid=>{const c=coaches[cid];Object.keys(c.P||{}).forEach(cat=>{(c.P[cat].games||[]).forEach(g=>{const gk=gameKey(g);(g.plays||[]).forEach(p=>{if(!p._uid)return;const key=cid+'|'+cat+'|'+gk+'|'+p._uid;stillHere[key]=1;const entry=_syncShadow[key];
+  if(!entry){_syncShadow[key]=playFields(p);return;} // brand-new play: the snapshot covers it
+  const cols={};Object.keys(entry).forEach(k=>cols[k]=1);Object.keys(p).forEach(k=>{if(k[0]!=='_')cols[k]=1;});
+  Object.keys(cols).forEach(col=>{const cur=String(p[col]??''),old=String(entry[col]??'');if(cur===old)return;
+    const ts=nowTs();(p._syncTs=p._syncTs||{})[col]=ts;entry[col]=p[col];
+    sendOp({cid,cat,gk,uid:p._uid,col,v:cur,ts,d:deviceId});});});});});});
+  // plays that vanished locally -> deletion ops + tombstones so they don't come back
+  Object.keys(_syncShadow).forEach(key=>{if(stillHere[key])return;const parts=key.split('|');if(parts.length<4)return;
+    const [cid,cat]=parts;const uid=parts[parts.length-1];const gk=parts.slice(2,-1).join('|');
+    delete _syncShadow[key];const ts=nowTs();
+    const P=coaches[cid]&&coaches[cid].P&&coaches[cid].P[cat];const g=P&&(P.games||[]).find(x=>gameKey(x)===gk);
+    if(g)(g._tomb=g._tomb||{})[uid]=ts;
+    sendOp({cid,cat,gk,uid,del:1,ts,d:deviceId});});}
+function syncOnSave(){if(!syncOn())return;try{ensureUids();diffAndEmit();const h=structHash();if(h!==_lastStructHash){_lastStructHash=h;scheduleSnapshot();}}catch(e){}}
+function scheduleSnapshot(){clearTimeout(_snapTimer);_snapTimer=setTimeout(pushSnapshot,3500);}
+async function pushSnapshot(){if(!syncOn())return;clearTimeout(_snapTimer);_snapTimer=null;
+  try{const r=await fetch(stateRef(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:serialize(),ts:nowTs(),device:deviceId})});if(!r.ok)throw new Error('http '+r.status);
+    if(_syncStatus==='offline')setSyncStatus('connected');pruneSeenOps();
+  }catch(e){setSyncStatus('offline');}}
+async function pruneSeenOps(){try{const cutoff=Date.now()-5*60*1000;const dead=Object.keys(_seenOps).filter(id=>_seenOps[id]<cutoff).slice(0,400);if(!dead.length)return;
+  const body={};dead.forEach(id=>{body[id]=null;});
+  await fetch(opsRef(),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  dead.forEach(id=>{delete _seenOps[id];});}catch(e){}}
+/* ---- incoming: apply ops without ever disturbing an active recording ---- */
+function findOpTarget(op){const c=coaches[op.cid];const P=c&&c.P&&c.P[op.cat];if(!P)return null;
+  const g=(P.games||[]).find(x=>gameKey(x)===op.gk);if(!g)return null;
+  const idx=(g.plays||[]).findIndex(p=>p._uid===op.uid);return {g,idx,play:idx>=0?g.plays[idx]:null};}
+function opTargetsCurrentPlay(op){if(op.cid!==activeCoach||op.cat!==active)return false;const g=G();if(!g||gameKey(g)!==op.gk)return false;const cur=g.plays[g.cursor];return !!(cur&&cur._uid===op.uid);}
+function applyOp(op){if((typeof listening!=='undefined'&&listening)||(typeof parsing!=='undefined'&&parsing)){if(op.del||opTargetsCurrentPlay(op)){_syncDeferred.push(op);return;}}applyOpNow(op);}
+function applyOpNow(op){const t=findOpTarget(op);if(!t)return;const {g,idx,play}=t;
+  if(op.del){(g._tomb=g._tomb||{})[op.uid]=op.ts;if(idx>=0){g.plays.splice(idx,1);delete _syncShadow[op.cid+'|'+op.cat+'|'+op.gk+'|'+op.uid];if(g.cursor>=g.plays.length)g.cursor=Math.max(0,g.plays.length-1);}syncUiAfterOp(op,g,-1);scheduleSave();return;}
+  if(!play)return;
+  const ts=(play._syncTs&&play._syncTs[op.col])||0;if(op.ts<=ts)return;
+  play[op.col]=op.v;(play._syncTs=play._syncTs||{})[op.col]=op.ts;
+  if(typeof hasUnrec==='function')play._flag=hasUnrec(play);
+  const key=op.cid+'|'+op.cat+'|'+op.gk+'|'+op.uid;if(_syncShadow[key])_syncShadow[key][op.col]=op.v;else _syncShadow[key]=playFields(play);
+  syncUiAfterOp(op,g,idx);scheduleSave();}
+function syncUiAfterOp(op,g,idx){if(op.cid!==activeCoach||op.cat!==active)return;const cur=G();if(!cur||cur!==g)return;
+  const safe=!((typeof listening!=='undefined'&&listening)||(typeof parsing!=='undefined'&&parsing));
+  if(typeof swipeOn!=='undefined'&&swipeOn){if(idx===g.cursor&&safe&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))renderSwipe();return;}
+  if(op.del){if(safe&&!(document.activeElement&&document.activeElement.tagName==='INPUT')){renderBody();renderNav();renderObj();updateWarn();}else _syncNeedsRefresh=true;return;}
+  document.querySelectorAll('#body input[data-c]').forEach(inp=>{if(+inp.dataset.ri===idx&&inp.dataset.c===op.col&&inp!==document.activeElement){inp.value=op.v;const td=inp.closest('td');if(td){td.classList.remove('cellsync');void td.offsetWidth;td.classList.add('cellsync');}}});
+  if(idx===g.cursor&&safe){renderObj();updateWarn();}
+  renderNav();updateDriveBars();
+  if(typeof pageView!=='undefined'&&pageView==='stats'&&Date.now()-_statsRerenderAt>1200){_statsRerenderAt=Date.now();renderQuickStats();}}
+setInterval(()=>{const busy=(typeof listening!=='undefined'&&listening)||(typeof parsing!=='undefined'&&parsing);if(busy)return;
+  if(_syncDeferred.length){const q=_syncDeferred.splice(0);q.forEach(applyOpNow);}
+  if(_syncNeedsRefresh&&!(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName))){_syncNeedsRefresh=false;if(navScreen==='work')refreshAll();else renderScreen();}},900);
+function applyRemoteOps(map){const ids=Object.keys(map||{}).filter(id=>map[id]&&!_seenOps[id]);
+  ids.sort((a,b)=>(map[a].ts||0)-(map[b].ts||0));
+  let any=false;ids.forEach(id=>{const op=map[id];_seenOps[id]=op.ts||1;if(op.d!==deviceId){applyOp(op);any=true;}});
+  return any;}
+/* ---- snapshot merge: adopt remote structure, keep every newer local field and ALL local view state ---- */
+function coachHasData(c){return Object.keys(c.P||{}).some(cat=>{const P=c.P[cat];return (P.master&&P.master.uploaded)||(P.games||[]).length;});}
+function mergeRemoteState(remote){if(!remote||!remote.coaches)return;ensureUids();
+  const localHadData=Object.keys(coaches).some(cid=>coachHasData(coaches[cid]));
+  const merged=remote.coaches;
+  Object.keys(merged).forEach(cid=>{const rc=merged[cid],lc=coaches[cid];if(!rc.P)rc.P=freshP();if(!lc)return;
+    rc.side=lc.side;rc.active=lc.active;rc.lastSub=lc.lastSub;rc.settings=lc.settings;rc.tutorialSeen=lc.tutorialSeen;
+    Object.keys(rc.P).forEach(cat=>{const rcat=rc.P[cat],lcat=lc.P&&lc.P[cat];if(!lcat)return;
+      rcat.ag=lcat.ag;
+      (rcat.games||[]).forEach(rg=>{const lg=(lcat.games||[]).find(x=>x.week===rg.week&&x.name===rg.name);if(!lg)return;
+        rg.cursor=lg.cursor;rg._tomb=Object.assign({},lg._tomb,rg._tomb);
+        const rPlays=rg.plays||[],lPlays=lg.plays||[];
+        for(let i=0;i<rPlays.length;i++){const rp=rPlays[i];let lp=null;
+          if(rp._uid)lp=lPlays.find(x=>x._uid===rp._uid)||null;
+          if(!lp&&lPlays[i]&&(!lPlays[i]._uid||!rp._uid))lp=lPlays[i];
+          if(!lp)continue;
+          if(!rp._uid&&lp._uid)rp._uid=lp._uid;
+          const lts=lp._syncTs||{},rts=rp._syncTs||{};
+          const cols={};Object.keys(lp).forEach(k=>{if(k[0]!=='_')cols[k]=1;});Object.keys(rp).forEach(k=>{if(k[0]!=='_')cols[k]=1;});
+          Object.keys(cols).forEach(col=>{if((lts[col]||0)>(rts[col]||0)){rp[col]=lp[col];(rp._syncTs=rp._syncTs||{})[col]=lts[col];}});
+          if(typeof hasUnrec==='function')rp._flag=hasUnrec(rp);}
+        const tomb=rg._tomb||{};
+        for(let i=rPlays.length-1;i>=0;i--){if(rPlays[i]._uid&&tomb[rPlays[i]._uid])rPlays.splice(i,1);}
+        const rU={};rPlays.forEach(p=>{if(p._uid)rU[p._uid]=1;});
+        lPlays.forEach((lp,i)=>{if(lp._uid&&!rU[lp._uid]&&!tomb[lp._uid]&&i>=rPlays.length)rPlays.push(lp);});
+        if(rg.cursor>=rPlays.length)rg.cursor=Math.max(0,rPlays.length-1);});
+      (lcat.games||[]).forEach(lg=>{if(!(rcat.games||[]).some(x=>x.week===lg.week&&x.name===lg.name))rcat.games.push(lg);});
+      if(rcat.ag>=(rcat.games||[]).length)rcat.ag=(rcat.games||[]).length-1;});});
+  Object.keys(coaches).forEach(cid=>{if(!merged[cid]){if(coachHasData(coaches[cid])||localHadData)merged[cid]=coaches[cid];}});
+  const keepActive=(localHadData&&merged[activeCoach])?activeCoach:((remote.activeCoach&&merged[remote.activeCoach])?remote.activeCoach:(merged[activeCoach]?activeCoach:Object.keys(merged)[0]));
+  coaches=merged;loadCoach(keepActive);
+  _lastStructHash=structHash();
+  const busy=(typeof listening!=='undefined'&&listening)||(typeof parsing!=='undefined'&&parsing);
+  if(busy||(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)))_syncNeedsRefresh=true;
+  else if(navScreen==='work')refreshAll();else renderScreen();
+  scheduleSave();}
+/* ---- the one SSE stream: first event on every (re)connect is the catch-up ---- */
+function handleCloud(ev){let msg;try{msg=JSON.parse(ev.data);}catch(e){return;}if(!msg||typeof msg.path!=='string')return;
+  const path=msg.path,data=msg.data;
+  try{
+  if(path==='/'){
+    if(data===null){ensureUids();buildShadow();_lastStructHash=structHash();pushSnapshot();setSyncStatus('connected');return;}
+    if(typeof data.data==='string'){if(data.device!==deviceId){try{mergeRemoteState(JSON.parse(data.data));}catch(e){}}ensureUids();buildShadow();_lastStructHash=structHash();pushSnapshot();setSyncStatus('connected');return;}
+    setSyncStatus('catchup');
+    const st=data.state;
+    if(st&&typeof st.data==='string'&&st.device!==deviceId){try{mergeRemoteState(JSON.parse(st.data));}catch(e){}}
+    ensureUids();buildShadow();_lastStructHash=structHash();
+    if(data.ops)applyRemoteOps(data.ops);
+    if(!st)pushSnapshot();
+    flushPending();setSyncStatus('connected');return;}
+  if(path.indexOf('/ops/')===0){const id=path.slice(5);if(!id||id.indexOf('/')>=0)return;
+    if(data===null){delete _seenOps[id];return;}
+    if(_seenOps[id])return;_seenOps[id]=data.ts||1;
+    if(data.d!==deviceId){applyOp(data);setSyncStatus('receiving');}
+    return;}
+  if(path==='/ops'){if(data){Object.keys(data).forEach(id=>{if(data[id]===null)delete _seenOps[id];});const live={};Object.keys(data).forEach(id=>{if(data[id])live[id]=data[id];});if(applyRemoteOps(live))setSyncStatus('receiving');}return;}
+  if(path==='/state'){if(data&&typeof data.data==='string'&&data.device!==deviceId){try{mergeRemoteState(JSON.parse(data.data));ensureUids();buildShadow();}catch(e){}}return;}
+  }catch(e){}}
+function cloudConnect(){cloudDisconnect();if(!syncOn()){setSyncStatus('off');return;}
+  if(typeof EventSource==='undefined'){setSyncStatus('nosse');return;}
+  setSyncStatus('connecting');
+  try{_es=new EventSource(teamRef());}catch(e){setSyncStatus('badurl');return;}
   _es.addEventListener('put',handleCloud);_es.addEventListener('patch',handleCloud);
-  _es.onopen=()=>setSyncStatus('Connected \u2713');
-  _es.onerror=()=>setSyncStatus('Reconnecting\u2026');}
-function cloudDisconnect(){if(_es){try{_es.close();}catch(e){}_es=null;}}
+  _es.addEventListener('cancel',()=>setSyncStatus('blocked'));
+  _es.addEventListener('auth_revoked',()=>{setSyncStatus('reconnecting');cloudConnect();});
+  _es.onerror=()=>{setSyncStatus('reconnecting');
+    if(_es&&_es.readyState===2){clearTimeout(_esRetryTimer);_esRetryTimer=setTimeout(cloudConnect,6000);}};}
+function cloudDisconnect(){if(_es){try{_es.close();}catch(e){}_es=null;}clearTimeout(_esRetryTimer);}
+window.addEventListener('online',()=>{if(syncOn()){flushPending();if(!_es||_es.readyState===2)cloudConnect();}});
 function renderSyncPanel(){const p=$('syncPanel');if(!p)return;const c=syncCfg;
-  p.innerHTML='<div class="srow"><label>Realtime Database URL</label><input id="syncUrl" type="text" placeholder="https://yourproject-default-rtdb.firebaseio.com" value="'+esc(c.url||'')+'"/></div>'
-   +'<div class="srow"><label>Sync code (shared secret across your devices)</label><input id="syncCode" type="text" placeholder="e.g. eagles-2026-x7k9" value="'+esc(c.code||'')+'"/></div>'
-   +'<div class="srow chk"><label><input type="checkbox" id="syncEnable" '+(c.enabled?'checked':'')+'/> Keep this device in sync in real time</label></div>'
+  p.innerHTML='<div class="srow"><label>Database web address (from Firebase)</label><input id="syncUrl" type="text" placeholder="https://yourteam-default-rtdb.firebaseio.com" value="'+esc(c.url||'')+'"/></div>'
+   +'<div class="srow"><label>Team code \u2014 like a shared password</label><input id="syncCode" type="text" placeholder="e.g. eagles-2026-x7k9" value="'+esc(c.code||'')+'"/></div>'
+   +'<div class="srow chk"><label><input type="checkbox" id="syncEnable" '+(c.enabled?'checked':'')+'/> Turn on live team sync on this device</label></div>'
    +'<div class="sbtns"><button id="syncSave">Save &amp; connect</button><button id="syncOff">Turn off</button></div>'
-   +'<div class="sstat" id="syncStat">'+esc(_syncStatus||'Off')+'</div>'
-   +'<div class="snote">Tag on your phone, laptop or the desktop app \u2014 every device on the same URL + code updates live. One-time setup: create a free Firebase project, add a <b>Realtime Database</b>, set its Rules to test mode, and paste the database URL above. Treat the sync code like a password: anyone with the URL and code can read this data, so lock down the rules before sharing it widely.</div>';
-  $('syncSave').onclick=()=>{syncCfg.url=$('syncUrl').value.trim();syncCfg.code=$('syncCode').value.trim();syncCfg.enabled=$('syncEnable').checked;saveSyncCfg();_lastCloud='';cloudConnect();if(syncCfg.enabled&&syncCfg.url&&syncCfg.code)cloudPush(serialize());renderSyncPanel();};
-  $('syncOff').onclick=()=>{syncCfg.enabled=false;saveSyncCfg();cloudDisconnect();setSyncStatus('Off');renderSyncPanel();};}
+   +'<div class="sstat" id="syncStat">'+esc(SYNC_TEXT[_syncStatus]||'Off')+'</div>'
+   +'<div class="snote">Every phone or computer with this address and team code shares one live copy of your tags \u2014 one coach can tag film while another watches the tags come in and fixes any of them from their own phone, without interrupting. If the Wi-Fi drops, keep working: changes are saved on each device and catch up on their own. One-time setup: create a free Firebase project, add a <b>Realtime Database</b>, set its rules to test mode, and paste the database web address above. Treat the team code like a password \u2014 anyone who has both can see and change your tags.</div>';
+  $('syncSave').onclick=()=>{syncCfg.url=$('syncUrl').value.trim();syncCfg.code=$('syncCode').value.trim();syncCfg.enabled=$('syncEnable').checked;saveSyncCfg();ensureUids();buildShadow();_lastStructHash='';_seenOps={};cloudConnect();renderSyncPanel();};
+  $('syncOff').onclick=()=>{syncCfg.enabled=false;saveSyncCfg();cloudDisconnect();setSyncStatus('off');renderSyncPanel();};}
 function showSyncPanel(){const p=$('syncPanel');if(!p)return;if(p.style.display==='block'){p.style.display='none';return;}renderSyncPanel();p.style.display='block';}
 const _bsync=$('btnSync');if(_bsync)_bsync.onclick=showSyncPanel;
 
-bootLoad().then(()=>{applyDefaultMode();applySettings();navScreen='home';applyAccent('offense');renderScreen();try{history.replaceState({nav:'home'},'');}catch(e){}setSaveStatus(DESKTOP?'Auto-saving to disk':'Auto-saving in this browser');loadSyncCfg();if(syncCfg.enabled&&syncCfg.url&&syncCfg.code)cloudConnect();if(freshStart)showWelcome();});
+bootLoad().then(()=>{applyDefaultMode();applySettings();navScreen='home';applyAccent('offense');renderScreen();try{history.replaceState({nav:'home'},'');}catch(e){}setSaveStatus(DESKTOP?'Auto-saving to disk':'Auto-saving in this browser');loadSyncCfg();if(syncOn()){ensureUids();buildShadow();_lastStructHash=structHash();cloudConnect();}if(freshStart)showWelcome();});
 
 </script>
 </body>
