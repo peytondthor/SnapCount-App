@@ -69,12 +69,29 @@
 
   .note{font-size:12px;color:var(--faint);line-height:1.65;margin-top:22px;border-top:1px solid var(--line);padding-top:16px}
   .note b{color:var(--muted);font-weight:600}
+  .fixbody ol{margin:0 0 12px;padding-left:20px;color:#c8d0cc;font-size:13.5px;line-height:1.7}
+  .fixbody b{color:var(--chalk)}
 
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
-  <div class="card">
+  <div class="card" id="notInstalled" style="display:none">
+    <div class="head">
+      <div class="logo">SC</div>
+      <div><h1>This isn't installed yet</h1><div class="sub">You opened this page directly — it needs to be installed in Chrome first.</div></div>
+    </div>
+    <div class="fixbody">
+      <ol>
+        <li>Go to <b>chrome://extensions</b> (paste that into the address bar)</li>
+        <li>Turn on <b>Developer mode</b>, top right</li>
+        <li>Click <b>Load unpacked</b> and pick this extension's folder</li>
+        <li>Click the Snap Count icon in Chrome's toolbar, then <b>Program my remote</b></li>
+      </ol>
+      <div class="note">Once it's loaded that way, this page works normally — nothing else needs to change.</div>
+    </div>
+  </div>
+  <div class="card" id="app">
     <div class="head">
       <div class="logo">SC</div>
       <div><h1>Program your Hudl remote</h1><div class="sub">Snap Count learns exactly what your remote sends — no guessing key names.</div></div>

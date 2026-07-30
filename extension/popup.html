@@ -57,10 +57,33 @@
   .note{font-size:11px;color:var(--faint);line-height:1.6;border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
   .note b{color:var(--muted);font-weight:600}
 
+  .fixbody{padding:18px 16px}
+  .fixbody h2{font-size:14px;margin:0 0 10px}
+  .fixbody ol{margin:0 0 12px;padding-left:20px;color:#c8d0cc;font-size:12.5px;line-height:1.7}
+  .fixbody b{color:var(--chalk)}
+  .fixnote{font-size:11px;color:var(--faint);line-height:1.55;border-top:1px solid var(--line);padding-top:12px}
+
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
+  <div id="notInstalled" style="display:none">
+    <div class="head">
+      <div class="logo">SC</div>
+      <div><div class="title">This isn't installed yet</div><div class="sub">Snap Count companion</div></div>
+    </div>
+    <div class="fixbody">
+      <h2>You opened this page directly — it needs to be installed in Chrome first.</h2>
+      <ol>
+        <li>Go to <b>chrome://extensions</b> (paste that into the address bar)</li>
+        <li>Turn on <b>Developer mode</b>, top right</li>
+        <li>Click <b>Load unpacked</b> and pick this extension's folder</li>
+        <li>Then click the Snap Count icon in Chrome's toolbar — not this file</li>
+      </ol>
+      <div class="fixnote">Once it's loaded that way, this same page becomes fully clickable — nothing else needs to change.</div>
+    </div>
+  </div>
+  <div id="app">
   <div class="head">
     <div class="logo">SC</div>
     <div><div class="title">Hudl Key Sync</div><div class="sub">Snap Count companion</div></div>
@@ -84,6 +107,7 @@
     </div>
 
     <div class="note"><b>Quick tap</b> = next/previous play. <b>Holding</b> a key fast-forwards or rewinds in Hudl — Snap Count knows the difference and never fires while you scrub.</div>
+  </div>
   </div>
   <script src="popup.js"></script>
 </body>

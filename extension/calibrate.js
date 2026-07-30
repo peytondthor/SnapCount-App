@@ -1,3 +1,13 @@
+// If this page was opened directly instead of loaded as an installed
+// extension, chrome.* APIs don't exist and the very first chrome.runtime
+// call below would throw, silently killing the script before any click
+// handler attaches. Fail loudly instead — see popup.js for the same fix.
+if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.id) {
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('notInstalled').style.display = 'block';
+  throw new Error('Snap Count calibrate page opened outside an installed extension context — see #notInstalled for instructions.');
+}
+
 const KEY_DISPLAY = { ArrowRight: '→ Right', ArrowLeft: '← Left', ArrowUp: '↑ Up', ArrowDown: '↓ Down', Space: 'Space', PageUp: 'Page Up', PageDown: 'Page Down' };
 const KEY_LABEL = {
   ArrowRight: 'ArrowRight', ArrowLeft: 'ArrowLeft', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown',

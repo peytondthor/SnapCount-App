@@ -1,3 +1,16 @@
+// If this page was opened directly (double-clicked, dragged into Chrome,
+// bookmarked) instead of loaded as an installed extension, none of the
+// chrome.* extension APIs exist — chrome.storage/chrome.runtime/chrome.tabs
+// are all undefined outside a real extension context. Without this guard,
+// the very first line below throws, the whole script dies silently, and the
+// page LOOKS normal (title, buttons, everything styled) but nothing is
+// clickable because no click handler ever got attached. Fail loudly instead.
+if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.id) {
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('notInstalled').style.display = 'block';
+  throw new Error('Snap Count popup opened outside an installed extension context — see #notInstalled for instructions.');
+}
+
 const SINGLE_KEY_OPTIONS = ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Space', 'PageUp', 'PageDown'];
 const KEY_DISPLAY = { ArrowRight: '→ Right', ArrowLeft: '← Left', ArrowUp: '↑ Up', ArrowDown: '↓ Down', Space: 'Space', PageUp: 'Pg Up', PageDown: 'Pg Dn' };
 const DEFAULTS = { hudlNextKeys: ['ArrowRight'], hudlPrevKeys: ['ArrowLeft'] };
