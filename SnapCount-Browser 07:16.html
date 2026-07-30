@@ -1242,7 +1242,7 @@ function setProfile(k){active=k;side=META[k].side;lastSub[side]=k;workView='tag'
 
 function refreshAll(){syncCoach();scheduleSave();renderCoach();
   if(typeof navScreen!=='undefined'){if(navScreen==='home'){applyAccent('offense');renderHome();return;}if(navScreen==='sub'){applyAccent();renderSub();return;}}
-  applyAccent();renderCrumbs();renderStepper();
+  applyAccent();renderCrumbs();renderStepper();if(typeof maybeShowTour==='function')maybeShowTour();
   const me=META[active],full=`${me.pre}: ${me.label}`;$('kicker').textContent='Film Room · '+full;renderTabs();
   if(!M().uploaded){['games','newform','emptyGames','ggate','work'].forEach(id=>$(id).style.display='none');$('mgate').style.display='block';$('mgateName').textContent=full;$('stepText').style.display='';$('stepper').style.display='';return;}
   $('mgate').style.display='none';clearGateStatus('mgateStatus');$('games').style.display='flex';renderGames();
@@ -1686,11 +1686,10 @@ document.addEventListener('click',e=>{const box=$('settingsMenu');if(box&&box.st
 
 /* ---- guided tour ---- */
 const TOUR=[
-  {sel:'#toptabs',title:'Offense or Defense',body:'Start here. Gold is Offense, blue is Defense. The whole app recolors so you always know which side you are tagging \u2014 and your terms never get crossed up.'},
-  {sel:'#subtabs',title:'Four scouting buckets',body:'Self-scout and opponent-scout for each side. Vocabulary stays separate per bucket, so the same alignment can carry your label or theirs without mixing.'},
-  {sel:'#stepper',title:'Two-step flow',body:'Step 1: set the season template once. Step 2: add a game and tag it. This tracker shows where you are in each bucket.'},
+  {sel:'#stepper',title:'Two-step flow',body:'Step 1: set the season template once. Step 2: add a game and tag it. This tracker shows where you are.'},
   {sel:'#mgate',title:'Step 1 \u2014 Template',body:'Upload one full-season Hudl export here. It builds your columns and learns every term for this bucket. You only do this once per bucket \u2014 games reuse it.'},
   {sel:'#games',title:'Step 2 \u2014 Games by week',body:'After the template is set, add games by week here. Each game inherits the template columns and learned terms \u2014 you just upload that week\u2019s export.'},
+  {sel:'#viewswitch',title:'Three ways to see your plays',body:'Once a game is loaded: Swipe tags one play at a time (built for talking), Grid shows every play in a table, and Stats shows your tendencies at a glance.'},
   {sel:'.talkzone',title:'Tag by voice or text',body:'Tap the gold button and talk, or type the play the way you call it \u2014 \u201ctrips rt, inside zone, cover 3, gain of 6\u201d, in any order. Objective data is already filled from the export; you only add the scheme. Anything it can\u2019t match drops into UNRECOGNIZED and flags the play so you can fix it.'},
   {sel:'#csv',title:'Export back to Hudl',body:'When the game is tagged, download a CSV or copy for Excel, then re-import it into Hudl. That\u2019s the whole loop.'},
   {sel:'#coachBtn',title:'Coaches (optional)',body:'Coach profiles are optional. If you just want one profile for the whole team, you can do exactly that and never touch this. Or give each coach their own season, games, terms and settings \u2014 then switch, rename, add, or export them here.'},
@@ -1699,7 +1698,7 @@ const TOUR=[
 let tourIdx=0,tourActive=false;
 function isVisibleEl(el){if(!el)return false;if(el.offsetParent===null)return false;const r=el.getBoundingClientRect();return r.width>2&&r.height>2;}
 function startTour(){const _gw2=$('gridWrap');if(_gw2)_gw2.open=true;tourIdx=0;tourActive=true;$('tourOverlay').style.display='block';showTourStep();window.addEventListener('resize',positionTour);window.addEventListener('scroll',positionTour,true);}
-function endTour(done){tourActive=false;$('tourOverlay').style.display='none';window.removeEventListener('resize',positionTour);window.removeEventListener('scroll',positionTour,true);if(done&&coaches[activeCoach]&&!coaches[activeCoach].tutorialSeen){coaches[activeCoach].tutorialSeen=true;scheduleSave();}}
+function endTour(done){tourActive=false;$('tourOverlay').style.display='none';window.removeEventListener('resize',positionTour);window.removeEventListener('scroll',positionTour,true);const _tc=coaches[activeCoach];if(_tc&&!_tc.tutorialSeen){_tc.tutorialSeen=true;scheduleSave();}}
 function showTourStep(){const step=TOUR[tourIdx];$('tourTitle').textContent=step.title;$('tourBody').textContent=step.body;$('tourCount').textContent=(tourIdx+1)+' / '+TOUR.length;$('tourBack').style.visibility=tourIdx===0?'hidden':'visible';$('tourNext').textContent=tourIdx===TOUR.length-1?'Done':'Next';
   const el=document.querySelector(step.sel);if(isVisibleEl(el)){el.scrollIntoView({block:'center',behavior:'smooth'});setTimeout(positionTour,200);}else positionTour();}
 function positionTour(){if(!tourActive)return;const step=TOUR[tourIdx];const el=document.querySelector(step.sel);const ring=$('tourRing'),bub=$('tourBubble'),ov=$('tourOverlay');
@@ -1710,9 +1709,11 @@ function positionTour(){if(!tourActive)return;const step=TOUR[tourIdx];const el=
 $('tourNext').onclick=()=>{if(tourIdx>=TOUR.length-1)endTour(true);else{tourIdx++;showTourStep();}};
 $('tourBack').onclick=()=>{if(tourIdx>0){tourIdx--;showTourStep();}};
 $('tourSkip').onclick=()=>endTour(true);
-function maybeShowTour(){const c=coaches[activeCoach];if(c&&!c.tutorialSeen)setTimeout(startTour,350);}
+$('tourOverlay').onclick=e=>{if(e.target&&e.target.id==='tourOverlay')endTour(true);};
+let _tourAutoTried=false;
+function maybeShowTour(){if(_tourAutoTried||tourActive)return;const c=coaches[activeCoach];if(c&&!c.tutorialSeen&&typeof navScreen!=='undefined'&&navScreen==='work'){_tourAutoTried=true;setTimeout(()=>{if(navScreen==='work'&&!tourActive)startTour();},450);}}
 
-const _ws=$('wStart');if(_ws)_ws.onclick=()=>{$('welcome').style.display='none';maybeShowTour();};
+const _ws=$('wStart');if(_ws)_ws.onclick=()=>{$('welcome').style.display='none';};
 const _bg=$('btnGuide');if(_bg)_bg.onclick=()=>goHome();
 /* ===== v5: quick-fill chips, flow helpers, analytics ===== */
 let workView='tag',anScope='season',anBreakCol='',undoStack=[],_bkCount=0;

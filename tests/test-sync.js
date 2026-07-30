@@ -42,8 +42,8 @@ const CODE = 'test-team';
   console.log('SYNC 2 — Coach B joins fresh and receives the whole game');
   await pageB.goto(appUrl);
   await pageB.waitForTimeout(400);
-  const bStart = await pageB.$('#wStart'); if (bStart) { await bStart.click(); await pageB.waitForTimeout(250); }
-  const bSkip = await pageB.$('#tourSkip'); if (bSkip) { await bSkip.click(); await pageB.waitForTimeout(250); }
+  const bStart = await pageB.$('#wStart'); if (bStart && await bStart.isVisible()) { await bStart.click(); await pageB.waitForTimeout(250); }
+  const bSkip = await pageB.$('#tourSkip'); if (bSkip && await bSkip.isVisible()) { await bSkip.click(); await pageB.waitForTimeout(250); }
   await enableSync(pageB, RTDB_URL, CODE);
   const bGot = await waitFor(() => pageB.evaluate(() => {
     const ids = Object.keys(coaches);

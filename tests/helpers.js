@@ -23,14 +23,17 @@ function serveApp(port) {
   });
 }
 
-// Boot a page to the sample game's tagging screen.
+// Boot a page to the sample game's tagging screen. The guided tour
+// auto-opens once on a fresh profile's first visit to the work area, so
+// dismiss it there if it appears.
 async function bootToSample(page, appUrl) {
   await page.goto(appUrl);
   await page.waitForTimeout(400);
   const start = await page.$('#wStart'); if (start) { await start.click(); await page.waitForTimeout(250); }
-  const skip = await page.$('#tourSkip'); if (skip) { await skip.click(); await page.waitForTimeout(250); }
   await page.click('#cardOff'); await page.waitForTimeout(250);
-  await page.click('.subcard'); await page.waitForTimeout(250);
+  await page.click('.subcard'); await page.waitForTimeout(700);
+  const skip = await page.$('#tourSkip');
+  if (skip && await skip.isVisible()) { await skip.click(); await page.waitForTimeout(250); }
   await page.click('#mgateSample'); await page.waitForTimeout(600);
 }
 
