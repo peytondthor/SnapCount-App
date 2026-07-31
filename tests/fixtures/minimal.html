@@ -1,0 +1,12 @@
+<!doctype html>
+<html><body>
+<p>Minimal localhost page — stands in for the Snap Count tab. content-bridge.js
+injects here and turns a relayed Hudl signal into a window.postMessage; this
+page just records anything it receives so tests can check it landed.</p>
+<script>
+window.__bridgeMsgs = [];
+window.addEventListener('message', (e) => {
+  if (e.data && e.data.source === 'snapcount-hudl-bridge') window.__bridgeMsgs.push(e.data);
+});
+</script>
+</body></html>

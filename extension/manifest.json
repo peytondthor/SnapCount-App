@@ -21,7 +21,7 @@
   "background": {
     "service_worker": "background.js"
   },
-  "permissions": ["storage", "tabs"],
+  "permissions": ["storage"],
   "host_permissions": [
     "*://*.hudl.com/*",
     "file:///*",
@@ -31,7 +31,8 @@
     {
       "matches": ["*://*.hudl.com/*"],
       "js": ["content-hudl.js"],
-      "run_at": "document_idle"
+      "run_at": "document_idle",
+      "all_frames": true
     },
     {
       "matches": ["file:///*", "http://localhost/*"],

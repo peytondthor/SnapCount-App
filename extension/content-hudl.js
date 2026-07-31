@@ -57,8 +57,14 @@
     chrome.storage.onChanged.addListener((changes, area) => { if (area === 'sync') loadCfg(); });
   } catch (e) { /* orphaned content script */ }
 
+  // Some remotes send key names this list was never taught (vendor media
+  // keys, etc.) — fall back to the raw key name instead of silently
+  // dropping the press, so an unusual remote is still captured rather than
+  // looking like nothing happened at all.
   function keyLabelFor(e) {
-    return KEY_LABEL[e.key] || (e.key && e.key.length === 1 ? e.key.toUpperCase() : null);
+    if (KEY_LABEL[e.key]) return KEY_LABEL[e.key];
+    if (!e.key) return null;
+    return e.key.length === 1 ? e.key.toUpperCase() : e.key;
   }
 
   function setsEqual(a, b) {

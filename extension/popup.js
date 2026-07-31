@@ -64,9 +64,27 @@ chrome.storage.onChanged.addListener((changes, area) => {
 selNext.addEventListener('change', () => { if (selNext.value !== '__combo') chrome.storage.sync.set({ hudlNextKeys: [selNext.value] }); });
 selPrev.addEventListener('change', () => { if (selPrev.value !== '__combo') chrome.storage.sync.set({ hudlPrevKeys: [selPrev.value] }); });
 
-document.getElementById('openCalibrate').addEventListener('click', () => {
-  chrome.tabs.create({ url: chrome.runtime.getURL('calibrate.html') });
-});
+// Focus an already-open calibration tab instead of piling up a new one every
+// time this gets clicked. chrome.tabs.query's url filter needs the "tabs"
+// permission (or a matching host permission) to resolve at all — even for
+// the extension's own pages — and this extension deliberately doesn't
+// request that (see manifest.json). So the tab id is remembered directly
+// instead: chrome.tabs.update/create by id need no extra permission.
+function openOrFocusCalibrateTab() {
+  const url = chrome.runtime.getURL('calibrate.html');
+  chrome.storage.session.get('calibrateTabId', (items) => {
+    const existingId = items.calibrateTabId;
+    if (existingId == null) { createCalibrateTab(url); return; }
+    chrome.tabs.update(existingId, { active: true }, (tab) => {
+      if (chrome.runtime.lastError || !tab) { createCalibrateTab(url); return; }
+      if (tab.windowId != null) chrome.windows.update(tab.windowId, { focused: true });
+    });
+  });
+}
+function createCalibrateTab(url) {
+  chrome.tabs.create({ url }, (tab) => { chrome.storage.session.set({ calibrateTabId: tab.id }); });
+}
+document.getElementById('openCalibrate').addEventListener('click', openOrFocusCalibrateTab);
 
 function setStatusRow(rowId, valId, state, text) {
   const row = document.getElementById(rowId);

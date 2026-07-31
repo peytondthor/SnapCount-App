@@ -49,6 +49,27 @@ async function enableSync(page, rtdbUrl, code) {
   await page.click('#btnSync'); // close panel
 }
 
+const EXT_DIR = path.join(__dirname, '..', 'extension');
+
+// Loads the real unpacked extension into a fresh, isolated profile — the
+// same mechanism a coach uses via chrome://extensions -> Load unpacked.
+// Extensions only load in a headed browser, so this needs an X server
+// (tests/run.js wraps extension suites in xvfb-run for that reason).
+// extDir defaults to the real extension/ folder; pass a different one (e.g.
+// a modified copy) to test an alternate build against the same harness.
+async function launchExtension(chromium, userDataDir, extDir) {
+  const dir = extDir || EXT_DIR;
+  const ctx = await chromium.launchPersistentContext(userDataDir, {
+    executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium',
+    headless: false,
+    args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
+  });
+  let sw = ctx.serviceWorkers()[0];
+  if (!sw) sw = await ctx.waitForEvent('serviceworker', { timeout: 10000 });
+  const extId = sw.url().split('/')[2];
+  return { ctx, extId, sw };
+}
+
 let failures = 0;
 function check(name, ok, extra) {
   const mark = ok ? 'PASS' : 'FAIL';
@@ -67,4 +88,4 @@ async function waitFor(fn, timeoutMs, everyMs) {
   }
 }
 
-module.exports = { loadPlaywright, serveApp, bootToSample, enableSync, check, failCount, waitFor, APP_FILE };
+module.exports = { loadPlaywright, serveApp, bootToSample, enableSync, check, failCount, waitFor, APP_FILE, EXT_DIR, launchExtension };

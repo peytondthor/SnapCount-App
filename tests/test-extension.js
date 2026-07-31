@@ -1,0 +1,396 @@
+// Real-extension regression suite: loads the actual unpacked extension/
+// folder into an isolated Chromium profile (the same way a coach does via
+// chrome://extensions -> Load unpacked) and drives it directly, rather than
+// mocking chrome.* APIs. Grown one bug-fix at a time — see the section
+// headers for what each block guards against.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const { loadPlaywright, check, failCount, launchExtension } = require('./helpers');
+
+(async () => {
+  const { chromium } = loadPlaywright();
+
+  console.log('EXT 1 — calibration capture times out with a visible message, not a silent hang');
+  {
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-ext-'));
+    const { ctx, extId } = await launchExtension(chromium, userDataDir);
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on('pageerror', (e) => errs.push(String(e)));
+    await page.goto(`chrome-extension://${extId}/calibrate.html`);
+    await page.waitForTimeout(300);
+
+    await page.click('#listenNext');
+    const listeningText = await page.$eval('#captureTextNext', (el) => el.textContent);
+    check('shows "Listening..." right after clicking', /Listening/.test(listeningText), listeningText);
+
+    // Real 30-second capture timeout (matches CAPTURE_TIMEOUT_MS in both
+    // content-hudl.js and calibrate.js) — wait past it without ever pressing
+    // a key, exactly what an abandoned or failed calibration looks like.
+    await page.waitForTimeout(31000);
+    const afterTimeout = await page.$eval('#captureTextNext', (el) => el.textContent);
+    check('shows a friendly timeout message instead of hanging forever', /try again/i.test(afterTimeout), afterTimeout);
+    const boxClass = await page.$eval('#captureBoxNext', (el) => el.className);
+    check('capture box drops the "listening" pulse state after timeout', !boxClass.includes('listening'), boxClass);
+    const useBtnDisabled = await page.$eval('#useNext', (el) => el.disabled);
+    check('"Use this" stays disabled after a timeout (nothing was captured)', useBtnDisabled === true);
+
+    // Confirm listening again afterward still works normally (timeout didn't
+    // wedge the flow).
+    await page.click('#listenNext');
+    await page.waitForTimeout(200);
+    const relisten = await page.$eval('#captureTextNext', (el) => el.textContent);
+    check('clicking Start listening again after a timeout works normally', /Listening/.test(relisten), relisten);
+    await page.keyboard.down('ArrowRight');
+    await page.keyboard.up('ArrowRight');
+    await page.waitForTimeout(300);
+    const captured = await page.$eval('#useNext', (el) => el.disabled);
+    check('a real keypress after re-listening is still captured', captured === false);
+
+    check('no page errors', errs.length === 0, JSON.stringify(errs));
+    await ctx.close();
+  }
+
+  console.log('EXT 2 — an unusual remote key (not on the hardcoded shortlist) still gets captured');
+  {
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-ext-'));
+    const { ctx, extId } = await launchExtension(chromium, userDataDir);
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on('pageerror', (e) => errs.push(String(e)));
+    await page.goto(`chrome-extension://${extId}/calibrate.html`);
+    await page.waitForTimeout(300);
+
+    await page.click('#listenNext');
+    await page.waitForTimeout(200);
+    // 'F13' stands in for a vendor media/remote key this codebase never
+    // hardcoded a display name for — the exact shape of the bug: some key
+    // outside the KEY_LABEL table and longer than one character.
+    await page.evaluate(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F13', bubbles: true, cancelable: true }));
+      document.dispatchEvent(new KeyboardEvent('keyup', { key: 'F13', bubbles: true, cancelable: true }));
+    });
+    await page.waitForTimeout(300);
+    const useBtnEnabled = await page.$eval('#useNext', (el) => !el.disabled);
+    check('an unmapped key is still recognized as a valid capture', useBtnEnabled);
+    const capturedText = await page.$eval('#captureTextNext', (el) => el.textContent);
+    check('the raw key name shows up somewhere in the capture display', capturedText.includes('F13'), capturedText);
+
+    check('no page errors', errs.length === 0, JSON.stringify(errs));
+    await ctx.close();
+  }
+
+  console.log('EXT 3 — a failed save on the last calibration step is shown, not silent');
+  {
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-ext-'));
+    const { ctx, extId } = await launchExtension(chromium, userDataDir);
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on('pageerror', (e) => errs.push(String(e)));
+
+    // Simulate chrome.storage.sync.set reporting failure via
+    // chrome.runtime.lastError, the same way a real quota or storage error
+    // would surface — before calibrate.js's own script runs.
+    await page.addInitScript(() => {
+      window.__realSyncSet = chrome.storage.sync.set.bind(chrome.storage.sync);
+      window.__failNextSave = true;
+      chrome.storage.sync.set = function (items, cb) {
+        if (window.__failNextSave) {
+          Object.defineProperty(chrome.runtime, 'lastError', { value: { message: 'test-simulated quota error' }, configurable: true });
+          try { cb && cb(); } finally { delete chrome.runtime.lastError; }
+          return;
+        }
+        return window.__realSyncSet(items, cb);
+      };
+    });
+    await page.goto(`chrome-extension://${extId}/calibrate.html`);
+    await page.waitForTimeout(300);
+
+    // Capture both steps quickly with plain single keys.
+    await page.click('#listenNext');
+    await page.waitForTimeout(150);
+    await page.keyboard.down('ArrowRight'); await page.keyboard.up('ArrowRight');
+    await page.waitForTimeout(200);
+    await page.click('#useNext');
+    await page.waitForTimeout(150);
+    await page.click('#listenPrev');
+    await page.waitForTimeout(150);
+    await page.keyboard.down('ArrowLeft'); await page.keyboard.up('ArrowLeft');
+    await page.waitForTimeout(200);
+    await page.click('#usePrev'); // this is the save that's rigged to fail
+    await page.waitForTimeout(200);
+
+    const errVisible = await page.$eval('#finishErr', (el) => getComputedStyle(el).display !== 'none');
+    check('a failed save shows an error message', errVisible);
+    const errText = await page.$eval('#finishErr', (el) => el.textContent);
+    check('error message names the underlying problem', /test-simulated quota error/.test(errText), errText);
+    const donePanelActive = await page.$eval('#panelDone', (el) => el.classList.contains('active'));
+    check('does NOT falsely show the success screen', !donePanelActive);
+    const usePrevEnabled = await page.$eval('#usePrev', (el) => !el.disabled);
+    check('"Use this & finish" stays clickable so the coach can retry', usePrevEnabled);
+
+    // Let the retry actually succeed and confirm the success path still works.
+    await page.evaluate(() => { window.__failNextSave = false; });
+    await page.click('#usePrev');
+    await page.waitForTimeout(300);
+    const doneNow = await page.$eval('#panelDone', (el) => el.classList.contains('active'));
+    check('retrying after the fix succeeds and shows the success screen', doneNow);
+
+    check('no page errors', errs.length === 0, JSON.stringify(errs));
+    await ctx.close();
+  }
+
+  console.log('EXT 4 — signal timestamp lives in shared session storage, not a variable tied to one worker instance');
+  {
+    // Note on what this does and doesn't prove: forcing Chrome to literally
+    // kill and relaunch this service worker on demand isn't something
+    // Playwright can trigger reliably — chrome.runtime.reload() on an
+    // unpacked, CLI-loaded extension left it briefly unreachable in this
+    // harness (ERR_BLOCKED_BY_CLIENT), which looks like a quirk of how
+    // --load-extension wires up dev extensions, not something that happens
+    // to a normally installed one. Rather than fight that, this test proves
+    // the actual mechanism the fix relies on: the timestamp is written to
+    // chrome.storage.session (which Chrome documents as living outside any
+    // single worker instance, for the life of the browser session) and can
+    // be read back from a completely separate page/context — i.e. it is not
+    // sitting in a JS variable whose lifetime is tied to one execution.
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-ext-'));
+    const { ctx, extId } = await launchExtension(chromium, userDataDir);
+    const page = await ctx.newPage();
+    await page.goto(`chrome-extension://${extId}/popup.html`);
+    await page.waitForTimeout(300);
+
+    const sentAt = await page.evaluate(() => {
+      const t = Date.now();
+      chrome.runtime.sendMessage({ type: 'snapcount-hudl-navkey', key: 'next' });
+      return t;
+    });
+    await page.waitForTimeout(200);
+    const viaMessage = await page.evaluate(() => new Promise((resolve) => {
+      chrome.runtime.sendMessage({ type: 'snapcount-get-status' }, (resp) => resolve(resp.lastHudlSignalAt));
+    }));
+    check('status reflects the signal via the normal message path', viaMessage >= sentAt, viaMessage + ' vs ' + sentAt);
+
+    // Read the same value directly out of chrome.storage.session from an
+    // entirely separate page — proving it's sitting in shared, worker-
+    // independent storage, not a variable scoped to whichever script handled
+    // the message above.
+    const page2 = await ctx.newPage();
+    await page2.goto(`chrome-extension://${extId}/popup.html`);
+    await page2.waitForTimeout(300);
+    const viaStorage = await page2.evaluate(() => new Promise((resolve) => {
+      chrome.storage.session.get('lastHudlSignalAt', (items) => resolve(items.lastHudlSignalAt));
+    }));
+    check('the timestamp is readable straight from chrome.storage.session', viaStorage === sentAt || viaStorage === viaMessage, viaStorage);
+    check('storage.session value matches what the message API reported (same source of truth)', viaStorage === viaMessage, 'storage=' + viaStorage + ' message=' + viaMessage);
+
+    await ctx.close();
+  }
+
+  console.log('EXT 5 — a keypress inside a same-origin iframe on hudl.com is observed (all_frames)');
+  {
+    // hudl.com itself is unreachable from this environment (network policy
+    // blocks it outright), so there's no way to test against Hudl's real
+    // page here. This is the closest available substitute: a fake hostname
+    // ending in .hudl.com, matching the extension's real *://*.hudl.com/*
+    // pattern exactly, mapped to 127.0.0.1 via /etc/hosts, serving a page
+    // with a same-origin iframe holding a focusable element — standing in
+    // for an embedded video player. Requires root to edit /etc/hosts; skips
+    // cleanly if that's not available rather than failing the whole suite.
+    const FAKE_HOST = 'sc-test-fixture.hudl.com';
+    const PORT = 8791;
+    const HOSTS_PATH = '/etc/hosts';
+    const FRAME_DIR = path.join(__dirname, 'fixtures', 'hudlframe');
+
+    let canEditHosts = false;
+    let originalHosts = null;
+    try {
+      originalHosts = fs.readFileSync(HOSTS_PATH, 'utf8');
+      fs.writeFileSync(HOSTS_PATH, originalHosts); // round-trip write access check
+      canEditHosts = true;
+    } catch (e) { /* not root / read-only — skip below */ }
+
+    if (!canEditHosts) {
+      console.log('  SKIPPED — no write access to /etc/hosts in this environment');
+    } else {
+      try {
+        fs.writeFileSync(HOSTS_PATH, originalHosts + `\n127.0.0.1 ${FAKE_HOST}\n`);
+        const server = http.createServer((req, res) => {
+          const file = req.url === '/' || req.url === '/top.html' ? 'top.html' : 'frame.html';
+          res.setHeader('Content-Type', 'text/html');
+          res.end(fs.readFileSync(path.join(FRAME_DIR, file)));
+        });
+        await new Promise((resolve) => server.listen(PORT, '0.0.0.0', resolve));
+
+        // Build a copy of the extension with all_frames reverted (the exact
+        // pre-fix manifest) so "before" exercises real old behavior, not an
+        // assumption about it.
+        function buildPreFixCopy() {
+          const src = path.join(__dirname, '..', 'extension');
+          const dst = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-ext-prefix-'));
+          for (const f of fs.readdirSync(src)) {
+            const s = path.join(src, f);
+            const d = path.join(dst, f);
+            if (fs.statSync(s).isDirectory()) fs.cpSync(s, d, { recursive: true });
+            else fs.copyFileSync(s, d);
+          }
+          const manifest = JSON.parse(fs.readFileSync(path.join(dst, 'manifest.json'), 'utf8'));
+          const hudlEntry = manifest.content_scripts.find((c) => c.js.includes('content-hudl.js'));
+          delete hudlEntry.all_frames;
+          fs.writeFileSync(path.join(dst, 'manifest.json'), JSON.stringify(manifest, null, 2));
+          return dst;
+        }
+
+        async function runScenario(extDir) {
+          const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-ext-verify-'));
+          const { ctx, extId } = await launchExtension(chromium, userDataDir, extDir);
+          const page = await ctx.newPage();
+          await page.goto(`http://${FAKE_HOST}:${PORT}/top.html`);
+          await page.waitForTimeout(400);
+          const frame = page.frames().find((f) => f.url().includes('frame.html'));
+          if (!frame) throw new Error('iframe never loaded');
+          await frame.locator('#target').click();
+          await frame.locator('#target').press('ArrowRight'); // default "next" key, quick tap
+          await page.waitForTimeout(300);
+          const statusPage = await ctx.newPage();
+          await statusPage.goto(`chrome-extension://${extId}/popup.html`);
+          await statusPage.waitForTimeout(200);
+          const resp = await statusPage.evaluate(() => new Promise((resolve) => {
+            chrome.runtime.sendMessage({ type: 'snapcount-get-status' }, (r) => resolve(r));
+          }));
+          const seen = !!(resp && resp.lastHudlSignalAt && Date.now() - resp.lastHudlSignalAt < 5000);
+          await ctx.close();
+          return seen;
+        }
+
+        const preFixDir = buildPreFixCopy();
+        const beforeSeen = await runScenario(preFixDir);
+        check('pre-fix extension does NOT observe a keypress inside the iframe', beforeSeen === false, 'signalSeen=' + beforeSeen);
+
+        const afterSeen = await runScenario(path.join(__dirname, '..', 'extension'));
+        check('fixed extension DOES observe the same keypress inside the iframe', afterSeen === true, 'signalSeen=' + afterSeen);
+
+        server.close();
+      } finally {
+        fs.writeFileSync(HOSTS_PATH, originalHosts);
+      }
+    }
+  }
+
+  console.log('EXT 6 — tab detection and broadcasting still work without the "tabs" permission');
+  {
+    // manifest.json used to request the broad "tabs" permission. Nothing in
+    // the code actually needs it: querying by hudl.com URL is already
+    // covered by the declared host_permissions, and broadcasting to every
+    // open tab only ever needs tab ids, which chrome.tabs.query() returns
+    // regardless of permissions. This proves both paths still work with
+    // that permission removed, rather than just trusting the reasoning.
+    const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'extension', 'manifest.json'), 'utf8'));
+    check('"tabs" permission is no longer requested', !(manifest.permissions || []).includes('tabs'), JSON.stringify(manifest.permissions));
+
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-ext-'));
+    const { ctx, extId } = await launchExtension(chromium, userDataDir);
+    const PORT = 8793;
+    const server = http.createServer((req, res) => {
+      res.setHeader('Content-Type', 'text/html');
+      res.end(fs.readFileSync(path.join(__dirname, 'fixtures', 'minimal.html')));
+    });
+    await new Promise((resolve) => server.listen(PORT, '127.0.0.1', resolve));
+
+    // Two open "Snap Count" tabs (content-bridge.js matches http://localhost/*).
+    const tabA = await ctx.newPage();
+    await tabA.goto(`http://localhost:${PORT}/`);
+    const tabB = await ctx.newPage();
+    await tabB.goto(`http://localhost:${PORT}/`);
+    await tabA.waitForTimeout(200);
+
+    // Broadcast a navkey from a non-tab extension context (same pattern as
+    // a real Hudl-tab signal reaching background.js), and confirm the
+    // background worker's chrome.tabs.query({}) broadcast still reaches
+    // every other open tab without the "tabs" permission.
+    const statusPage = await ctx.newPage();
+    await statusPage.goto(`chrome-extension://${extId}/popup.html`);
+    await statusPage.evaluate(() => chrome.runtime.sendMessage({ type: 'snapcount-hudl-navkey', key: 'next' }));
+    await tabA.waitForTimeout(300);
+    const gotA = await tabA.evaluate(() => window.__bridgeMsgs.length > 0);
+    const gotB = await tabB.evaluate(() => window.__bridgeMsgs.length > 0);
+    check('broadcast reaches tab A without "tabs" permission', gotA);
+    check('broadcast reaches tab B without "tabs" permission', gotB);
+
+    server.close();
+
+    // "Hudl tab open" detection in the popup, which filters tabs.query by a
+    // hudl.com URL pattern already covered by host_permissions.
+    const HOSTS_PATH = '/etc/hosts';
+    let originalHosts = null;
+    let canEditHosts = false;
+    try { originalHosts = fs.readFileSync(HOSTS_PATH, 'utf8'); fs.writeFileSync(HOSTS_PATH, originalHosts); canEditHosts = true; } catch (e) {}
+    if (!canEditHosts) {
+      console.log('  SKIPPED (Hudl-tab detection check) — no write access to /etc/hosts in this environment');
+    } else {
+      const FAKE_HOST = 'sc-test-fixture2.hudl.com';
+      try {
+        fs.writeFileSync(HOSTS_PATH, originalHosts + `\n127.0.0.1 ${FAKE_HOST}\n`);
+        const hudlServer = http.createServer((req, res) => { res.setHeader('Content-Type', 'text/html'); res.end('<html><body>fake hudl tab</body></html>'); });
+        await new Promise((resolve) => hudlServer.listen(8794, '0.0.0.0', resolve));
+        const hudlTab = await ctx.newPage();
+        await hudlTab.goto(`http://${FAKE_HOST}:8794/`);
+        await statusPage.reload();
+        await statusPage.waitForTimeout(400);
+        const tabStatus = await statusPage.$eval('#valTab', (el) => el.textContent);
+        check('popup detects the open Hudl-matching tab without "tabs" permission', /Open/.test(tabStatus), tabStatus);
+        hudlServer.close();
+      } finally {
+        fs.writeFileSync(HOSTS_PATH, originalHosts);
+      }
+    }
+
+    await ctx.close();
+  }
+
+  console.log('EXT 7 — "Program my remote" reuses an already-open calibration tab');
+  {
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-ext-'));
+    const { ctx, extId } = await launchExtension(chromium, userDataDir);
+    const popup = await ctx.newPage();
+    await popup.goto(`chrome-extension://${extId}/popup.html`);
+    await popup.waitForTimeout(200);
+
+    function calibrateTabCount() {
+      return ctx.pages().filter((p) => p.url().endsWith('/calibrate.html')).length;
+    }
+
+    await popup.click('#openCalibrate');
+    await popup.waitForTimeout(300);
+    check('first click opens exactly one calibration tab', calibrateTabCount() === 1, calibrateTabCount());
+
+    // Switch focus elsewhere, then click again from a fresh popup instance
+    // (a real popup closes as soon as you click away from it).
+    const decoy = await ctx.newPage();
+    await decoy.goto('about:blank');
+    const popup2 = await ctx.newPage();
+    await popup2.goto(`chrome-extension://${extId}/popup.html`);
+    await popup2.waitForTimeout(200);
+    await popup2.click('#openCalibrate');
+    await popup2.waitForTimeout(300);
+    check('clicking again does not open a second calibration tab', calibrateTabCount() === 1, calibrateTabCount());
+
+    // Close the calibration tab, then confirm clicking again recovers by
+    // opening a fresh one rather than trying (and failing) to focus a tab
+    // that no longer exists.
+    const calTab = ctx.pages().find((p) => p.url().endsWith('/calibrate.html'));
+    await calTab.close();
+    const popup3 = await ctx.newPage();
+    await popup3.goto(`chrome-extension://${extId}/popup.html`);
+    await popup3.waitForTimeout(200);
+    await popup3.click('#openCalibrate');
+    await popup3.waitForTimeout(300);
+    check('closing the tab and clicking again opens a fresh one (no dead-end)', calibrateTabCount() === 1, calibrateTabCount());
+
+    await ctx.close();
+  }
+
+  process.exit(failCount() ? 1 : 0);
+})().catch((e) => { console.error('SUITE CRASH:', e); process.exit(1); });

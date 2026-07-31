@@ -71,6 +71,7 @@
   .note b{color:var(--muted);font-weight:600}
   .fixbody ol{margin:0 0 12px;padding-left:20px;color:#c8d0cc;font-size:13.5px;line-height:1.7}
   .fixbody b{color:var(--chalk)}
+  .finisherr{margin-top:12px;font-size:12.5px;color:var(--warn);line-height:1.5}
 
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -119,6 +120,7 @@
         <button class="primary" id="listenPrev">Start listening</button>
         <button id="usePrev" disabled>Use this &amp; finish</button>
       </div>
+      <div class="finisherr" id="finishErr" style="display:none"></div>
     </div>
 
     <div class="panel" id="panelDone">
