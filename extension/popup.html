@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8" />
-<title>Snap Count — Hudl Key Sync</title>
+<title>Snap Count</title>
 <style>
   :root{
     --ink:#0E1311;--panel:#161D1A;--panel2:#1B2421;--chalk:#EAEFEA;--muted:#8A9590;--faint:#7E8B85;
@@ -61,6 +61,17 @@
   .note{font-size:11px;color:var(--faint);line-height:1.6;border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
   .note b{color:var(--muted);font-weight:600}
 
+  .adv{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+  .adv summary{cursor:pointer;font-size:11.5px;color:var(--faint);list-style:none}
+  .adv summary::-webkit-details-marker{display:none}
+  .adv summary::before{content:'▸ ';color:var(--faint)}
+  .adv[open] summary::before{content:'▾ '}
+  .adv summary:hover{color:var(--muted)}
+  .advbody{padding-top:12px}
+  .ghostbtn{display:block;width:100%;border:1px solid var(--line2);background:transparent;color:var(--chalk);
+    border-radius:9px;padding:8px;cursor:pointer;font-size:12px;font-weight:600;margin-bottom:6px}
+  .ghostbtn:hover{border-color:var(--accent);color:var(--accent)}
+
   .fixbody{padding:18px 16px}
   .fixbody h2{font-size:14px;margin:0 0 10px}
   .fixbody ol{margin:0 0 12px;padding-left:20px;color:#c8d0cc;font-size:12.5px;line-height:1.7}
@@ -92,38 +103,43 @@
   <div id="app">
   <div class="head">
     <div class="logo">SC</div>
-    <div><div class="title">Hudl Key Sync</div><div class="sub">Snap Count companion</div></div>
+    <div><div class="title">Snap Count</div><div class="sub">Remote &amp; film helper</div></div>
   </div>
   <div class="body">
     <div class="statuscard">
-      <div class="strow" id="rowTab"><span class="sdot"></span><span class="slab">Hudl tab</span><span class="sval" id="valTab">Checking…</span></div>
-      <div class="strow" id="rowSig"><span class="sdot"></span><span class="slab">Key signal</span><span class="sval" id="valSig">Nothing yet</span></div>
       <div class="strow" id="rowApp"><span class="sdot"></span><span class="slab">Snap Count</span><span class="sval" id="valApp">Checking&hellip;</span></div>
-      <div class="strow" id="rowTag"><span class="sdot"></span><span class="slab">Status tag</span><span class="sval" id="valTag">Checking&hellip;</span></div>
+      <div class="strow" id="rowTab"><span class="sdot"></span><span class="slab">Your film</span><span class="sval" id="valTab">Checking…</span></div>
+      <div class="strow" id="rowSig"><span class="sdot"></span><span class="slab">Your remote</span><span class="sval" id="valSig">Not used yet</span></div>
+      <div class="strow" id="rowTag"><span class="sdot"></span><span class="slab">On-screen display</span><span class="sval" id="valTag">Checking&hellip;</span></div>
     </div>
-    <button class="fixbtn" id="reloadHudl" style="display:none">Reload my Hudl tab</button>
+    <button class="fixbtn" id="reloadHudl" style="display:none">Refresh my film page</button>
     <div class="fixnote warnnote" id="fileWarn" style="display:none">
-      <b>Snap Count is opened from a file, but this extension can&rsquo;t read files yet.</b>
-      Go to <b>chrome://extensions</b> &rarr; Snap Count &rarr; <b>Details</b>, switch on
-      <b>Allow access to file URLs</b>, then reload your Snap Count tab.
+      <b>Snap Count can&rsquo;t be reached where it&rsquo;s open right now.</b>
+      Use the <b>Open Snap Count</b> button below instead &mdash; that copy always works.
     </div>
 
     <button class="calbtn" id="openApp">Open Snap Count →</button>
-    <div class="calnote">Opens Snap Count inside the extension, where it's always connected — no file permission or local server needed.</div>
+    <div class="calnote">Opens the copy built into this extension. It connects on its own, every time.</div>
 
-    <button class="calbtn" id="openCalibrate">Program my remote →</button>
-    <div class="calnote">Recommended, especially for Hudl's own remote — press each button once and Snap Count learns exactly what it sends, single key or combination.</div>
+    <button class="calbtn" id="openCalibrate">Set up my remote →</button>
+    <div class="calnote"><b>Only if you need it.</b> Most remotes already work — try pressing yours on your film first. Do this if nothing happens when you press it.</div>
 
-    <div class="lab">Manual setup — single key</div>
-    <div class="row"><span>Next play</span><select id="selNext"></select></div>
-    <div class="row"><span>Previous play</span><select id="selPrev"></select></div>
+    <div class="note"><b>A quick press</b> moves to the next or previous play and starts recording.
+      <b>Holding the button</b> to fast-forward or rewind is left alone — recording won't start while you're scrubbing.</div>
 
-    <div class="mapping">
-      <div class="maprow"><span class="maplab">Next</span><span class="mapkeys" id="mapNext"></span></div>
-      <div class="maprow"><span class="maplab">Prev</span><span class="mapkeys" id="mapPrev"></span></div>
-    </div>
-
-    <div class="note"><b>Quick tap</b> = next/previous play. <b>Holding</b> a key fast-forwards or rewinds in Hudl — Snap Count knows the difference and never fires while you scrub.</div>
+    <details class="adv">
+      <summary>More options</summary>
+      <div class="advbody">
+        <button class="ghostbtn" id="openSetup">Show my set-up check</button>
+        <div class="lab">Pick a button by hand</div>
+        <div class="row"><span>Next play</span><select id="selNext"></select></div>
+        <div class="row"><span>Previous play</span><select id="selPrev"></select></div>
+        <div class="mapping">
+          <div class="maprow"><span class="maplab">Next</span><span class="mapkeys" id="mapNext"></span></div>
+          <div class="maprow"><span class="maplab">Prev</span><span class="mapkeys" id="mapPrev"></span></div>
+        </div>
+      </div>
+    </details>
   </div>
   </div>
   <script src="popup.js"></script>

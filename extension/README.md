@@ -16,12 +16,24 @@ A Manifest V3 Chrome/Edge extension. Watches for configured "next/prev play" key
 
 Reportedly, Hudl's own remote sends more than one key at once for its next/previous buttons — deliberately, to make cheap look-alike clickers not work as substitutes. Rather than guess at the combination, open the popup and click **Program my remote automatically**, then follow the two-step flow: click into your Hudl tab, press the button, come back. It works for a simple single-key clicker too, if that's what you have.
 
-## Loading it (unpacked, for development/testing)
+## Installing it (what to tell a coach)
 
-1. Go to `chrome://extensions` (or `edge://extensions`).
-2. Turn on **Developer mode** (top right).
-3. Click **Load unpacked** and select this `extension/` folder.
-4. Click **Details** on the extension card, and turn on **Allow access to file URLs** — Chrome requires this per-extension, it can't be set from the manifest. This step is what lets `content-bridge.js` run when Snap Count is opened as a local file rather than a hosted page.
+1. **Unzip the file, and put the folder somewhere it can stay.** Chrome loads
+   the extension live from wherever this folder sits, so it can't be deleted or
+   moved afterwards. Documents is a good spot; Downloads is a bad one.
+2. Open Chrome and type **chrome://extensions** into the address bar. (It won't
+   autocomplete like a normal web address — type it and press Enter.)
+3. Switch on **Developer mode**, top right. It sounds technical; it only means
+   "let me install something that didn't come from the Chrome store".
+4. Click **Load unpacked**, then pick the folder named **extension** — the one
+   *inside* the folder you unzipped, the one containing `manifest.json`. Picking
+   the outer folder is the single most common mistake and Chrome's error message
+   about it is not helpful.
+
+That's the whole install. A **Getting started** page opens by itself and ticks
+off each remaining step as it happens, so nobody has to guess whether something
+worked. Everything else — turning the remote on, connecting Snap Count, reviving
+film tabs that were already open — happens without being asked for.
 
 ## Once Snap Count is actually deployed somewhere
 

@@ -72,6 +72,9 @@
   .fixbody ol{margin:0 0 12px;padding-left:20px;color:#c8d0cc;font-size:13.5px;line-height:1.7}
   .fixbody b{color:var(--chalk)}
   .finisherr{margin-top:12px;font-size:12.5px;color:var(--warn);line-height:1.5}
+  .optnote{font-size:13px;color:#c4ccc8;line-height:1.6;background:var(--panel2);border:1px solid var(--line2);
+    border-radius:11px;padding:12px 14px;margin-bottom:22px}
+  .optnote b{color:var(--chalk)}
 
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -95,8 +98,10 @@
   <div class="card" id="app">
     <div class="head">
       <div class="logo">SC</div>
-      <div><h1>Program your Hudl remote</h1><div class="sub">Snap Count learns exactly what your remote sends — no guessing key names.</div></div>
+      <div><h1>Set up your remote</h1><div class="sub">Press each button once — Snap Count learns the rest.</div></div>
     </div>
+    <div class="optnote"><b>You probably don't need this.</b> Most remotes work straight away — try pressing yours
+      while your film is open first. Only do this if nothing happens when you press it.</div>
     <div class="steps">
       <div class="step" id="bar1"><div class="barfill"></div><div class="barlab">Next play</div></div>
       <div class="step" id="bar2"><div class="barfill"></div><div class="barlab">Previous play</div></div>

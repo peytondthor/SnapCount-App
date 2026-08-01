@@ -86,20 +86,16 @@ function createCalibrateTab(url) {
 }
 document.getElementById('openCalibrate').addEventListener('click', openOrFocusCalibrateTab);
 
-// Same reuse-don't-duplicate handling as the calibration tab.
+// Opening (or re-focusing) Snap Count is handled in one place, in the
+// background worker, so the popup and the setup page can't behave differently.
 document.getElementById('openApp').addEventListener('click', () => {
-  const url = chrome.runtime.getURL('snapcount.html');
-  chrome.storage.session.get('appTabId', (items) => {
-    const id = items.appTabId;
-    if (id == null) { chrome.tabs.create({ url }, (t) => chrome.storage.session.set({ appTabId: t.id })); return; }
-    chrome.tabs.update(id, { active: true }, (tab) => {
-      if (chrome.runtime.lastError || !tab) {
-        chrome.tabs.create({ url }, (t) => chrome.storage.session.set({ appTabId: t.id }));
-        return;
-      }
-      if (tab.windowId != null) chrome.windows.update(tab.windowId, { focused: true });
-    });
-  });
+  // No explicit window.close() — Chrome closes the popup on its own as soon
+  // as the new tab takes focus.
+  chrome.runtime.sendMessage({ type: 'snapcount-open-app' });
+});
+
+document.getElementById('openSetup').addEventListener('click', () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL('setup.html') });
 });
 
 function setStatusRow(rowId, valId, state, text) {
@@ -121,17 +117,17 @@ function refreshTagStatus() {
     const btn = document.getElementById('reloadHudl');
     if (!resp.tabs) {
       hudlTabNeedsReload = false;
-      setStatusRow('rowTag', 'valTag', null, 'No Hudl tab');
+      setStatusRow('rowTag', 'valTag', null, 'No film open');
       btn.style.display = 'none';
       return;
     }
     if (resp.alive) {
       hudlTabNeedsReload = false;
-      setStatusRow('rowTag', 'valTag', 'on', 'Showing on Hudl');
+      setStatusRow('rowTag', 'valTag', 'on', 'Showing on film');
       btn.style.display = 'none';
     } else {
       hudlTabNeedsReload = true;
-      setStatusRow('rowTag', 'valTag', 'warn', 'Reload Hudl tab');
+      setStatusRow('rowTag', 'valTag', 'warn', 'Needs a refresh');
       btn.style.display = 'block';
     }
   });
@@ -161,7 +157,7 @@ function refreshAppStatus() {
       warn.style.display = 'none';
       return;
     }
-    setStatusRow('rowApp', 'valApp', 'warn', 'Not found');
+    setStatusRow('rowApp', 'valApp', 'warn', 'Not open');
     // Only blame file access when that's genuinely the blocker.
     try {
       chrome.extension.isAllowedFileSchemeAccess((allowed) => {
@@ -173,16 +169,16 @@ function refreshAppStatus() {
 
 function refreshStatus() {
   chrome.tabs.query({ url: ['*://*.hudl.com/*'] }, (tabs) => {
-    if (tabs && tabs.length) setStatusRow('rowTab', 'valTab', 'on', tabs.length === 1 ? 'Open' : tabs.length + ' open');
-    else setStatusRow('rowTab', 'valTab', 'warn', 'Not open');
+    if (tabs && tabs.length) setStatusRow('rowTab', 'valTab', 'on', 'Open');
+    else setStatusRow('rowTab', 'valTab', 'warn', 'Not open yet');
   });
   refreshTagStatus();
   refreshAppStatus();
   chrome.runtime.sendMessage({ type: 'snapcount-get-status' }, (resp) => {
     if (chrome.runtime.lastError || !resp) return;
     const live = resp.lastHudlSignalAt && Date.now() - resp.lastHudlSignalAt < 8000;
-    if (live) setStatusRow('rowSig', 'valSig', 'on', 'Receiving');
-    else setStatusRow('rowSig', 'valSig', null, 'Nothing yet');
+    if (live) setStatusRow('rowSig', 'valSig', 'on', 'Working');
+    else setStatusRow('rowSig', 'valSig', null, 'Not used yet');
   });
 }
 refreshStatus();

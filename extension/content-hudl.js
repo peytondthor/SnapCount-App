@@ -13,6 +13,15 @@
 //     duration: a quick tap moves to the next/previous play, holding scrubs
 //     fast forward/rewind. We only fire on a quick release, never mid-hold.
 (function () {
+  // This script is normally injected by Chrome on page load, but it is ALSO
+  // injected deliberately into already-open Hudl tabs right after the
+  // extension is installed or updated (see background.js) — otherwise those
+  // tabs sit there doing nothing until the coach thinks to reload them.
+  // Bail out if a copy is already running in this frame, so the deliberate
+  // injection can never produce two sets of key listeners or two status tags.
+  if (window.__snapcountHudlLoaded) return;
+  window.__snapcountHudlLoaded = true;
+
   const DEFAULTS = { hudlNextKeys: ['ArrowRight'], hudlPrevKeys: ['ArrowLeft'], hudlTapMaxMs: 550 };
   const KEY_LABEL = {
     ArrowRight: 'ArrowRight', ArrowLeft: 'ArrowLeft', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown',

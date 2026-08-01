@@ -541,7 +541,7 @@ const { loadPlaywright, check, failCount, launchExtension, serveApp, bootToSampl
         await popup.goto(`chrome-extension://${extId}/popup.html`);
         await popup.waitForTimeout(600);
         const noTab = await popup.$eval('#valTag', (el) => el.textContent);
-        check('with no Hudl tab open the popup says "No Hudl tab"', /No Hudl tab/.test(noTab), noTab);
+        check('with no film open the popup says so in plain words', /No film open/.test(noTab), noTab);
 
         // A healthy Hudl tab: loaded while the extension was already present.
         const hudl = await ctx.newPage();
@@ -550,7 +550,7 @@ const { loadPlaywright, check, failCount, launchExtension, serveApp, bootToSampl
         await popup.reload();
         await popup.waitForTimeout(900);
         const healthy = await popup.$eval('#valTag', (el) => el.textContent);
-        check('a properly-loaded Hudl tab reports the tag is showing', /Showing on Hudl/.test(healthy), healthy);
+        check('a properly-loaded Hudl tab reports the display is showing', /Showing on film/.test(healthy), healthy);
         const btnHiddenWhenFine = await popup.$eval('#reloadHudl', (el) => getComputedStyle(el).display === 'none');
         check('no "reload" prompt when everything is working', btnHiddenWhenFine);
 
@@ -576,7 +576,7 @@ const { loadPlaywright, check, failCount, launchExtension, serveApp, bootToSampl
         });
         await popup.waitForTimeout(1800); // let the 1.5s status poll run
         const broken = await popup.$eval('#valTag', (el) => el.textContent);
-        check('a Hudl tab with no live script is reported, not shown as fine', /Reload Hudl tab/.test(broken), broken);
+        check('a Hudl tab with no live script is reported, not shown as fine', /Needs a refresh/.test(broken), broken);
         const btnShown = await popup.$eval('#reloadHudl', (el) => getComputedStyle(el).display !== 'none');
         check('the one-click "Reload my Hudl tab" fix is offered', btnShown);
         const rowWarn = await popup.$eval('#rowTag', (el) => el.className);
@@ -600,7 +600,7 @@ const { loadPlaywright, check, failCount, launchExtension, serveApp, bootToSampl
       await popup.goto(`chrome-extension://${extId}/popup.html`);
       await popup.waitForTimeout(1400);
       const none = await popup.$eval('#valApp', (el) => el.textContent);
-      check('with Snap Count closed the popup says "Not found"', /Not found/.test(none), none);
+      check('with Snap Count closed the popup says so plainly', /Not open/.test(none), none);
 
       // 127.0.0.1 used to be unmatched by the manifest (Chrome treats it as a
       // different host from "localhost"), so a coach serving the app there got
@@ -704,6 +704,136 @@ const { loadPlaywright, check, failCount, launchExtension, serveApp, bootToSampl
       check('clicking "Open Snap Count" again reuses the same tab', appTabs === 1, appTabs);
 
       check('no page errors in the bundled app', appErrs.length === 0, JSON.stringify(appErrs));
+    } finally {
+      await ctx.close();
+    }
+  }
+
+  console.log('EXT 12 — a Hudl tab open BEFORE the extension arrives is revived automatically');
+  {
+    // The friction this removes: Chrome only injects content scripts on page
+    // load, so a film tab that was already open when the extension was
+    // installed or updated used to sit dead until the coach thought to
+    // reload it. background.js now injects into those tabs directly.
+    const FAKE_HOST = 'sc-test-revive.hudl.com';
+    const PORT = 8800;
+    const HOSTS_PATH = '/etc/hosts';
+    let originalHosts = null, canEditHosts = false;
+    try { originalHosts = fs.readFileSync(HOSTS_PATH, 'utf8'); fs.writeFileSync(HOSTS_PATH, originalHosts); canEditHosts = true; } catch (e) {}
+
+    if (!canEditHosts) {
+      console.log('  SKIPPED — no write access to /etc/hosts in this environment');
+    } else {
+      let server = null, ctx = null;
+      try {
+        fs.writeFileSync(HOSTS_PATH, originalHosts + `\n127.0.0.1 ${FAKE_HOST}\n`);
+        server = http.createServer((req, res) => {
+          res.setHeader('Content-Type', 'text/html');
+          res.end(fs.readFileSync(path.join(__dirname, 'fixtures', 'hudlframe', req.url === '/frame.html' ? 'frame.html' : 'top.html')));
+        });
+        await new Promise((r) => server.listen(PORT, '0.0.0.0', r));
+
+        const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-ext-'));
+        let extId, sw;
+        ({ ctx, extId, sw } = await launchExtension(chromium, userDataDir));
+        const hudl = await ctx.newPage();
+        await hudl.goto(`http://${FAKE_HOST}:${PORT}/top.html`);
+        await hudl.waitForTimeout(1000);
+
+        // Strip the running copy out of the page, so the tab looks exactly
+        // like one Chrome never injected into — a dead film tab.
+        await hudl.evaluate(() => {
+          const el = document.getElementById('snapcount-hudl-status');
+          if (el) el.remove();
+        });
+        const goneNow = await hudl.evaluate(() => !document.getElementById('snapcount-hudl-status'));
+        check('setup: the film tab has no on-screen display', goneNow);
+
+        // Fire the same revival the extension runs on install/update.
+        await sw.evaluate(() => reviveOpenTabs());
+        const revived = await waitFor(
+          () => hudl.evaluate(() => !!document.getElementById('snapcount-hudl-status')), 8000);
+        check('the film tab is revived with no reload and no coach action', !!revived);
+
+        const single = await hudl.evaluate(() => document.querySelectorAll('#snapcount-hudl-status').length);
+        check('reviving does not leave two displays stacked up', single === 1, single);
+
+        // And it must be a working copy, not a dead shell.
+        const working = await waitFor(async () => {
+          const t = await hudl.evaluate(() => {
+            const h = document.getElementById('snapcount-hudl-status');
+            if (!h || !h.shadowRoot) return null;
+            return h.shadowRoot.querySelector('.r').textContent.trim();
+          });
+          return t || null;
+        }, 8000);
+        check('the revived display is live, not a frozen shell', !!working, working);
+      } finally {
+        if (ctx) await ctx.close();
+        if (server) server.close();
+        fs.writeFileSync(HOSTS_PATH, originalHosts);
+      }
+    }
+  }
+
+  console.log('EXT 13 — the remote works with no settings hunt, and the setup page ticks itself off');
+  {
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-ext-'));
+    const { ctx, extId } = await launchExtension(chromium, userDataDir);
+    try {
+      const app = await ctx.newPage();
+      await app.goto(`chrome-extension://${extId}/snapcount.html`);
+      await bootLoadedPage(app);
+
+      // The friction this removes: hudlSync defaults to false, buried in
+      // Settings behind wording a coach has no reason to recognise. Opened
+      // from the extension, it must already be on — without that, everything
+      // can be installed correctly and the remote still does nothing.
+      const onByItself = await app.evaluate(() => curSettings().hudlSync === true);
+      check('remote control is already on — no settings hunt', onByItself);
+
+      // An explicit turn-off must be respected, not helpfully undone.
+      await app.evaluate(() => {
+        const s = curSettings();
+        s.hudlSync = false; s.hudlSyncTouched = true;
+        applySettings();
+      });
+      const stayedOff = await app.evaluate(() => curSettings().hudlSync === false);
+      check('switching it off by hand is respected, not overridden', stayedOff);
+      await app.evaluate(() => { const s = curSettings(); s.hudlSync = true; s.hudlSyncTouched = false; });
+
+      // The setup page must report live truth, ticking rows as they happen.
+      const setup = await ctx.newPage();
+      await setup.goto(`chrome-extension://${extId}/setup.html`);
+      const readSteps = () => setup.evaluate(() => ['App', 'Hudl', 'Remote'].map((k) => ({
+        id: k,
+        done: document.getElementById('step' + k).classList.contains('done'),
+        text: document.getElementById('what' + k).textContent.trim(),
+      })));
+
+      const appTicked = await waitFor(async () => {
+        const s = await readSteps();
+        return s[0].done ? s : null;
+      }, 10000);
+      check('setup page ticks off "Snap Count is open" by itself', !!appTicked);
+      check('it does NOT claim the film step is done when no film is open',
+        !!appTicked && appTicked[1].done === false, appTicked && appTicked[1].text);
+      check('and it does not claim the remote works before it has been used',
+        !!appTicked && appTicked[2].done === false, appTicked && appTicked[2].text);
+
+      const banner = await setup.$eval('#banner', (el) => el.textContent);
+      check('does not say "all set" while steps are outstanding', !/all set/i.test(banner), banner.slice(0, 60));
+
+      // Drive a real remote signal through and watch the row tick itself.
+      await setup.evaluate(() => chrome.runtime.sendMessage({ type: 'snapcount-hudl-navkey', key: 'next' }));
+      const remoteTicked = await waitFor(async () => {
+        const s = await readSteps();
+        return s[2].done ? s : null;
+      }, 10000);
+      check('using the remote ticks its row green on its own', !!remoteTicked);
+
+      check('remaining step still honestly shows as outstanding',
+        !!remoteTicked && remoteTicked[1].done === false);
     } finally {
       await ctx.close();
     }

@@ -15,6 +15,12 @@
 // Answering a request instead means the value is read fresh at the moment
 // it's needed.
 
+// Also injected deliberately into already-open Snap Count tabs after an
+// install or update (see background.js), so bail out if a copy is already
+// running here rather than doubling up on listeners.
+if (window.__snapcountBridgeLoaded) throw new Error('snapcount bridge already loaded');
+window.__snapcountBridgeLoaded = true;
+
 // chrome.runtime.sendMessage REJECTS when no listener is awake but THROWS
 // synchronously if the extension was reloaded/updated while this page stayed
 // open, so both guards are load-bearing.

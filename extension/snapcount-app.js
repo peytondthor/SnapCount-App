@@ -565,7 +565,22 @@ function showWelcome(){const w=$('welcome');if(w)w.style.display='flex';}
 
 /* ---- per-coach settings ---- */
 function curSettings(){const c=coaches[activeCoach];if(!c)return defaultSettings();if(!c.settings)c.settings=defaultSettings();return c.settings;}
-function applySettings(){const s=curSettings();document.body.classList.toggle('contrast',!!s.contrast);document.body.classList.toggle('theme-day',s.theme==='day');const hf=$('handsfree');if(hf)hf.checked=!!s.handsfree;const tb=$('themeQuick');if(tb)tb.textContent=s.theme==='day'?'\u263e Night':'\u2600 Day';updateHudlBadge();}
+/* When Snap Count is opened from inside the browser extension, the remote is
+   the whole reason it's being used there — so switch it on instead of hiding
+   it behind a settings toggle a coach has no reason to know exists. Without
+   this, everything can be installed correctly and pressing the remote still
+   does nothing at all. An explicit turn-off is remembered and respected. */
+function autoEnableRemote(){
+  try{
+    if(location.protocol!=='chrome-extension:')return false;
+    const c=coaches[activeCoach];if(!c)return false;
+    if(!c.settings)c.settings=defaultSettings();
+    const s=c.settings;
+    if(s.hudlSyncTouched===true||s.hudlSync===true)return false;
+    s.hudlSync=true;return true;
+  }catch(e){return false;}}
+function applySettings(){if(autoEnableRemote()&&typeof scheduleSave==='function')scheduleSave();
+  const s=curSettings();document.body.classList.toggle('contrast',!!s.contrast);document.body.classList.toggle('theme-day',s.theme==='day');const hf=$('handsfree');if(hf)hf.checked=!!s.handsfree;const tb=$('themeQuick');if(tb)tb.textContent=s.theme==='day'?'\u263e Night':'\u2600 Day';updateHudlBadge();}
 
 /* ---- Hudl key-sync bridge: desktop app / browser extension post a message here ---- */
 function hudlSyncEnabled(){try{return !!curSettings().hudlSync;}catch(e){return false;}}
@@ -574,7 +589,7 @@ function updateHudlBadge(){const b=$('hudlSyncBadge');if(!b)return;
   if(!hudlSyncEnabled()){b.style.display='none';return;}
   const live=_hudlConnectedAt&&(Date.now()-_hudlConnectedAt<4000);
   b.style.display='inline-flex';b.className='hsyncbadge '+(live?'live':'waiting');
-  b.innerHTML='<span class="hd"></span>'+(live?'Hudl Sync \u00b7 connected':'Hudl Sync \u00b7 waiting for the desktop app or extension');}
+  b.innerHTML='<span class="hd"></span>'+(live?'Remote connected':'Remote ready \u2014 press next play to start');}
 setInterval(()=>{if(hudlSyncEnabled())updateHudlBadge();},2000);
 function handleHudlNavSignal(){if(!hudlSyncEnabled())return;
   const now=Date.now();if(now-_hudlLastSignalAt<400)return;_hudlLastSignalAt=now;_hudlConnectedAt=now;updateHudlBadge();
@@ -609,7 +624,7 @@ function buildSettingsMenu(){const menu=$('settingsMenu');if(!menu||!coaches[act
    `<div class="setrow"><span class="lab">Match dataset terms only<small>Listen for your tags, not full sentences</small></span><label class="switch"><input type="checkbox" id="setDO"><span class="sl"></span></label></div>`+
    `<div class="setrow"><span class="lab">Sound-alike matching<small>Snap close words to your tags (Sing\u2192Scene)</small></span><label class="switch"><input type="checkbox" id="setSA"><span class="sl"></span></label></div>`+
    `<div class="setrow"><span class="lab">Lock season structure<small>Protect columns &amp; learned tags from deletes</small></span><label class="switch"><input type="checkbox" id="setLK"><span class="sl"></span></label></div>`+
-   `<div class="setrow"><span class="lab">Hudl key sync<small>Auto start/stop recording when you press next/prev in Hudl — needs the Snap Count desktop app or browser extension</small></span><label class="switch"><input type="checkbox" id="setHS"><span class="sl"></span></label></div>`+
+   `<div class="setrow"><span class="lab">Start recording from my remote<small>Pressing next or previous play on your Hudl remote starts and stops recording for you</small></span><label class="switch"><input type="checkbox" id="setHS"><span class="sl"></span></label></div>`+
    `<details class="advset"><summary>Advanced (most coaches can skip this)</summary><div class="advnote">Voice tagging already works fully offline, right out of the box. These extra options are only for coaches who want to experiment with AI-assisted parsing.</div><div class="setrow"><span class="lab">Cloud parse booster<small>Off = fully offline parsing (default &amp; recommended)</small></span><label class="switch"><input type="checkbox" id="setCB"><span class="sl"></span></label></div>`+
    `<div class="setrow"><span class="lab">AI assistant<small>Understands commands: \u201cjump to play 12\u201d, \u201cchange\u2026 to\u2026\u201d</small></span><label class="switch"><input type="checkbox" id="setAI"><span class="sl"></span></label></div>`+
    `<div class="setrow" style="flex-direction:column;align-items:stretch"><span class="lab">Personal AI key (optional)<small>Only needed if you want to run the AI booster on your own account. Stays on this device \u2014 never synced or exported. Leave blank and everything still works.</small></span><input type="password" id="setKey" placeholder="sk-ant-\u2026" style="margin-top:7px;background:var(--ink);border:1px solid var(--line2);border-radius:7px;color:var(--chalk);font-family:var(--mono);font-size:12px;padding:8px;outline:none"></div></details>`+
@@ -619,7 +634,7 @@ function buildSettingsMenu(){const menu=$('settingsMenu');if(!menu||!coaches[act
    `<button class="replay" id="setReplay">\u21bb Replay tutorial</button>`;
   $('setMode').value=s.defaultMode||'last';$('setHF').checked=!!s.handsfree;$('setDD').checked=s.autoDD!==false;$('setCF').checked=!!s.carryForward;$('setCB').checked=s.cloudBooster!==false;if($('setAI'))$('setAI').checked=s.aiAssist!==false;$('setCE').checked=!!s.confirmExport;$('setHC').checked=!!s.contrast;$('setTH').checked=s.theme==='day';
   $('setDO').checked=s.datasetOnly!==false;$('setSA').checked=s.soundAlike!==false;$('setLK').checked=s.lockStructure!==false;$('setHS').checked=!!s.hudlSync;
-  $('setHS').onchange=e=>{s.hudlSync=e.target.checked;applySettings();scheduleSave();};
+  $('setHS').onchange=e=>{s.hudlSync=e.target.checked;s.hudlSyncTouched=true;applySettings();scheduleSave();};
   $('setMode').onchange=e=>{s.defaultMode=e.target.value;scheduleSave();};
   $('setDO').onchange=e=>{s.datasetOnly=e.target.checked;scheduleSave();};
   $('setSA').onchange=e=>{s.soundAlike=e.target.checked;scheduleSave();};

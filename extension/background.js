@@ -58,6 +58,53 @@ function askSnapCountTabs() {
   });
 }
 
+// Chrome only injects content scripts when a page loads. Without this, a Hudl
+// tab that was already open when the extension was installed or updated sits
+// there completely dead — no status tag, no remote — until the coach happens
+// to reload it, with nothing on screen explaining why. Injecting into those
+// tabs directly removes that step entirely. Both scripts no-op if a copy is
+// already running, so this is safe to run on every install and update.
+function reviveOpenTabs() {
+  const jobs = [
+    { files: ['content-hudl.js'], urls: ['*://*.hudl.com/*'], allFrames: true },
+    { files: ['content-bridge.js'], urls: ['file:///*', 'http://localhost/*', 'http://127.0.0.1/*'], allFrames: false },
+  ];
+  for (const job of jobs) {
+    chrome.tabs.query({ url: job.urls }, (tabs) => {
+      if (chrome.runtime.lastError || !tabs) return;
+      for (const tab of tabs) {
+        chrome.scripting.executeScript({
+          target: { tabId: tab.id, allFrames: job.allFrames },
+          files: job.files,
+        }).catch(() => { /* tab closed, or a page we're not allowed into */ });
+      }
+    });
+  }
+}
+
+// Opening Snap Count lives here so the popup and the setup page can't drift
+// apart — both just ask for it. Reuses the tab if one is already open.
+function openOrFocusAppTab() {
+  const url = chrome.runtime.getURL('snapcount.html');
+  const fresh = () => chrome.tabs.create({ url }, (t) => { if (t) chrome.storage.session.set({ appTabId: t.id }); });
+  chrome.storage.session.get('appTabId', (items) => {
+    if (items.appTabId == null) { fresh(); return; }
+    chrome.tabs.update(items.appTabId, { active: true }, (tab) => {
+      if (chrome.runtime.lastError || !tab) { fresh(); return; }
+      if (tab.windowId != null) chrome.windows.update(tab.windowId, { focused: true });
+    });
+  });
+}
+
+chrome.runtime.onInstalled.addListener((details) => {
+  reviveOpenTabs();
+  // Walk a brand-new coach through the rest, instead of leaving them on a
+  // Chrome page with no idea what happens next.
+  if (details && details.reason === 'install') {
+    chrome.tabs.create({ url: chrome.runtime.getURL('setup.html') }).catch(() => {});
+  }
+});
+
 // Is a live copy of content-hudl.js actually running on a Hudl tab? A tab
 // that was already open when the extension was installed or updated never
 // received the script (Chrome only injects on page load), and an orphaned
@@ -118,6 +165,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   // broadcast in askBundledApp() finds it directly — but swallow it here so
   // it doesn't fall through to another branch.
   if (msg.type === 'snapcount-app-here') {
+    return;
+  }
+
+  if (msg.type === 'snapcount-open-app') {
+    openOrFocusAppTab();
     return;
   }
 
