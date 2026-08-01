@@ -17,22 +17,43 @@
 // what made the old popup status go stale after Chrome recycled this worker.
 // The url filter here needs no "tabs" permission — these patterns are
 // already declared in host_permissions.
+// The copy of Snap Count bundled in this extension is an extension page, not
+// a content script, so it is reached by a runtime broadcast rather than
+// tabs.sendMessage. Resolves null if no such page is open.
+function askBundledApp() {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (v) => { if (!settled) { settled = true; resolve(v); } };
+    setTimeout(() => finish(null), 700);
+    try {
+      chrome.runtime.sendMessage({ type: 'snapcount-ping-ext' })
+        .then((resp) => finish(resp && resp.state ? resp.state : null))
+        .catch(() => finish(null));
+    } catch (e) { finish(null); }
+  });
+}
+
 function askSnapCountTabs() {
   return new Promise((resolve) => {
     let settled = false;
     const finish = (v) => { if (!settled) { settled = true; resolve(v); } };
-    setTimeout(() => finish(null), 1200);
-    chrome.tabs.query({ url: ['file:///*', 'http://localhost/*', 'http://127.0.0.1/*'] }, (tabs) => {
-      if (chrome.runtime.lastError || !tabs || !tabs.length) { finish(null); return; }
-      let pending = tabs.length;
-      for (const tab of tabs) {
-        chrome.tabs.sendMessage(tab.id, { type: 'snapcount-ping' })
-          .then((resp) => {
-            if (resp && resp.state) finish(resp.state);
-            if (--pending === 0) finish(null);
-          })
-          .catch(() => { if (--pending === 0) finish(null); });
-      }
+    setTimeout(() => finish(null), 1600);
+    // The bundled extension page first: it's the path that can't be broken by
+    // a missing file-access toggle, so it's the most likely to answer.
+    askBundledApp().then((state) => {
+      if (state) { finish(state); return; }
+      chrome.tabs.query({ url: ['file:///*', 'http://localhost/*', 'http://127.0.0.1/*'] }, (tabs) => {
+        if (chrome.runtime.lastError || !tabs || !tabs.length) { finish(null); return; }
+        let pending = tabs.length;
+        for (const tab of tabs) {
+          chrome.tabs.sendMessage(tab.id, { type: 'snapcount-ping' })
+            .then((resp) => {
+              if (resp && resp.state) finish(resp.state);
+              if (--pending === 0) finish(null);
+            })
+            .catch(() => { if (--pending === 0) finish(null); });
+        }
+      });
     });
   });
 }
@@ -87,6 +108,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         chrome.tabs.sendMessage(tab.id, msg).catch(() => {});
       }
     });
+    // Content-script tabs are covered above; the bundled Snap Count page is
+    // an extension page and only hears runtime broadcasts.
+    try { chrome.runtime.sendMessage(msg).catch(() => {}); } catch (e) {}
+    return;
+  }
+
+  // The bundled Snap Count page announcing itself. Nothing to store — the
+  // broadcast in askBundledApp() finds it directly — but swallow it here so
+  // it doesn't fall through to another branch.
+  if (msg.type === 'snapcount-app-here') {
     return;
   }
 

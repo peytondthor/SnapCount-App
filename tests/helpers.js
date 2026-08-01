@@ -28,8 +28,29 @@ function serveApp(port) {
 // dismiss it there if it appears.
 async function bootToSample(page, appUrl) {
   await page.goto(appUrl);
-  await page.waitForTimeout(400);
-  const start = await page.$('#wStart'); if (start) { await start.click(); await page.waitForTimeout(250); }
+  await bootLoadedPage(page);
+}
+
+// Same boot, for a page that is already open (e.g. the copy bundled inside
+// the extension, which is opened by clicking a button rather than navigating).
+const welcomeShown = () => {
+  const e = document.getElementById('welcome');
+  return !!e && getComputedStyle(e).display !== 'none';
+};
+
+async function bootLoadedPage(page) {
+  await page.waitForSelector('#cardOff', { timeout: 15000 });
+  // On a fresh profile the welcome overlay covers everything, but it appears
+  // asynchronously after boot data loads — waiting a fixed moment and probing
+  // visibility races it, so wait for it to settle either way.
+  try { await page.waitForFunction(welcomeShown, { timeout: 3000 }); } catch (e) { /* never appeared */ }
+  if (await page.evaluate(welcomeShown)) {
+    await page.click('#wStart');
+    await page.waitForFunction(() => {
+      const e = document.getElementById('welcome');
+      return !e || getComputedStyle(e).display === 'none';
+    }, { timeout: 5000 });
+  }
   await page.click('#cardOff'); await page.waitForTimeout(250);
   await page.click('.subcard'); await page.waitForTimeout(700);
   const skip = await page.$('#tourSkip');
@@ -88,4 +109,4 @@ async function waitFor(fn, timeoutMs, everyMs) {
   }
 }
 
-module.exports = { loadPlaywright, serveApp, bootToSample, enableSync, check, failCount, waitFor, APP_FILE, EXT_DIR, launchExtension };
+module.exports = { loadPlaywright, serveApp, bootToSample, bootLoadedPage, enableSync, check, failCount, waitFor, APP_FILE, EXT_DIR, launchExtension };

@@ -86,6 +86,22 @@ function createCalibrateTab(url) {
 }
 document.getElementById('openCalibrate').addEventListener('click', openOrFocusCalibrateTab);
 
+// Same reuse-don't-duplicate handling as the calibration tab.
+document.getElementById('openApp').addEventListener('click', () => {
+  const url = chrome.runtime.getURL('snapcount.html');
+  chrome.storage.session.get('appTabId', (items) => {
+    const id = items.appTabId;
+    if (id == null) { chrome.tabs.create({ url }, (t) => chrome.storage.session.set({ appTabId: t.id })); return; }
+    chrome.tabs.update(id, { active: true }, (tab) => {
+      if (chrome.runtime.lastError || !tab) {
+        chrome.tabs.create({ url }, (t) => chrome.storage.session.set({ appTabId: t.id }));
+        return;
+      }
+      if (tab.windowId != null) chrome.windows.update(tab.windowId, { focused: true });
+    });
+  });
+});
+
 function setStatusRow(rowId, valId, state, text) {
   const row = document.getElementById(rowId);
   row.classList.remove('on', 'warn');

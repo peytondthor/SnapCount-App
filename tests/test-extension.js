@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const http = require('http');
-const { loadPlaywright, check, failCount, launchExtension, serveApp, bootToSample, waitFor } = require('./helpers');
+const { loadPlaywright, check, failCount, launchExtension, serveApp, bootToSample, bootLoadedPage, waitFor } = require('./helpers');
 
 (async () => {
   const { chromium } = loadPlaywright();
@@ -629,6 +629,83 @@ const { loadPlaywright, check, failCount, launchExtension, serveApp, bootToSampl
     } finally {
       await ctx.close();
       appServer.close();
+    }
+  }
+
+  console.log('EXT 11 — Snap Count bundled in the extension connects with no file access and no server');
+  {
+    // The point of the bundled copy: opening Snap Count as a downloaded file
+    // needs a "Allow access to file URLs" toggle that is off by default, and
+    // localhost needs a web server. Both fail as a silent "Not connected".
+    // An extension page has neither dependency.
+    const { generate, OUT_HTML, OUT_JS } = require('../tools/build-extension-app');
+    const built = generate();
+    check('generated snapcount.html is in sync with the app source',
+      fs.existsSync(OUT_HTML) && fs.readFileSync(OUT_HTML, 'utf8') === built.html,
+      'run: node tools/build-extension-app.js');
+    check('generated snapcount-app.js is in sync with the app source',
+      fs.existsSync(OUT_JS) && fs.readFileSync(OUT_JS, 'utf8') === built.js,
+      'run: node tools/build-extension-app.js');
+    // Manifest V3 blocks inline scripts on extension pages — if one ever
+    // creeps back, the page renders but runs no JavaScript at all.
+    check('bundled page has no inline script (MV3 would silently block it)',
+      !/<script(?![^>]*\bsrc=)[^>]*>\s*\S/.test(built.html));
+
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-ext-'));
+    const { ctx, extId } = await launchExtension(chromium, userDataDir);
+    try {
+      const popup = await ctx.newPage();
+      await popup.goto(`chrome-extension://${extId}/popup.html`);
+      await popup.waitForTimeout(300);
+      await popup.click('#openApp');
+      await popup.waitForTimeout(1200);
+
+      const appPage = ctx.pages().find((p) => p.url().endsWith('/snapcount.html'));
+      check('"Open Snap Count" opens the bundled app page', !!appPage, appPage && appPage.url());
+
+      const appErrs = [];
+      appPage.on('pageerror', (e) => appErrs.push(String(e)));
+
+      // The app's JavaScript must actually be running — MV3 blocks inline
+      // scripts on extension pages, which renders the markup but runs none of
+      // the code, so check a real app global rather than just the HTML.
+      const jsRan = await appPage.waitForFunction(
+        () => typeof G === 'function' && typeof curSettings === 'function',
+        { timeout: 10000 },
+      ).then(() => true).catch(() => false);
+      check('the app\'s JavaScript runs on the extension page', jsRan);
+
+      // Boot it the same way a coach would, then switch Hudl sync on.
+      await bootLoadedPage(appPage);
+      await appPage.evaluate(() => { curSettings().hudlSync = true; });
+
+      await popup.reload();
+      const found = await waitFor(async () => {
+        const t = await popup.$eval('#valApp', (el) => el.textContent);
+        return /Connected|Recording/.test(t) ? t : null;
+      }, 10000);
+      check('bundled app is reachable with no file permission and no server', !!found, found);
+
+      await appPage.evaluate(() => { listening = true; });
+      const rec = await waitFor(async () => {
+        const t = await popup.$eval('#valApp', (el) => el.textContent);
+        return /Recording/.test(t) ? t : null;
+      }, 10000);
+      check('recording state from the bundled app is reported', !!rec, rec);
+      await appPage.evaluate(() => { listening = false; });
+
+      // Clicking again must focus the existing tab, not stack up copies.
+      const popup2 = await ctx.newPage();
+      await popup2.goto(`chrome-extension://${extId}/popup.html`);
+      await popup2.waitForTimeout(300);
+      await popup2.click('#openApp');
+      await popup2.waitForTimeout(800);
+      const appTabs = ctx.pages().filter((p) => p.url().endsWith('/snapcount.html')).length;
+      check('clicking "Open Snap Count" again reuses the same tab', appTabs === 1, appTabs);
+
+      check('no page errors in the bundled app', appErrs.length === 0, JSON.stringify(appErrs));
+    } finally {
+      await ctx.close();
     }
   }
 

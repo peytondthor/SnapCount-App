@@ -45,3 +45,29 @@ Actually loaded (not just reasoned about) in headless Chromium in this session, 
 - ✅ The status tag's full state machine, driven against the **real** Snap Count app in a second tab: no Snap Count open → "Not connected"; app opened → "Connected"; recording started → "Recording"; stopped → back to "Not recording"; Hudl sync switched off → "Hudl sync off"; Snap Count tab closed → back to "Not connected". Also verified it renders `pointer-events:none` (can't steal a click from Hudl) and draws exactly one tag on a page containing an iframe.
 - ⚠️ **Not verified here**: an actual hudl.com page's real DOM/event behavior (this sandbox has no access to a real Hudl account to test against — the domain mapping only proves the extension's targeting and messaging logic, not anything about Hudl's actual page), and the "Allow access to file URLs" flow, which needs a human clicking through `chrome://extensions`.
 - ⚠️ **Not verified here, specific to the status tag**: real fullscreen behaviour on Hudl's own player. The tag re-parents itself into `document.fullscreenElement` when fullscreen changes, which is the standard way to stay visible, but if Hudl fullscreens a bare `<video>` element (which cannot host child elements) nothing can be drawn over it from the page — that would need checking against the real site.
+
+## Opening Snap Count from inside the extension (recommended)
+
+The popup's **Open Snap Count** button opens a copy of the app bundled in the
+extension itself (`snapcount.html`). Use this if the extension can't reach
+Snap Count, because it removes both of the ways that connection normally
+breaks:
+
+- Opening the app as a downloaded file (`file:///…`) does nothing unless
+  **Allow access to file URLs** is switched on in `chrome://extensions` →
+  Details. That toggle is off by default and easy to miss, and the failure is
+  silent — everything just reads "Not connected".
+- Serving it from `localhost` needs a web server. (`127.0.0.1` is also
+  supported now; Chrome treats it as a different host from `localhost`, and
+  it previously wasn't matched at all.)
+
+An extension page needs neither. Note the bundled copy stores its data under
+the extension's own origin, so it starts empty rather than showing data saved
+by a `file://` or `localhost` copy — move it across with **Download season
+backup** → **Upload season backup**.
+
+`extension/snapcount.html` and `extension/snapcount-app.js` are generated —
+edit `SnapCount-Browser 07:16.html` and run `node tools/build-extension-app.js`.
+The script has to be split out of the HTML because Manifest V3 forbids inline
+scripts on extension pages; leaving it inline renders the page but runs none
+of its JavaScript. The test suite fails if the generated files drift.
