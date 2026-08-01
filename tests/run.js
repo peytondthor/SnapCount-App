@@ -21,6 +21,14 @@ for (const f of jsFiles) {
 if (bad) process.exit(1);
 
 let failed = 0;
+// Runs against a real Postgres in-process (PGlite); skips itself with a note
+// if the dependency isn't installed.
+console.log('\n== test-db.js ==');
+{
+  const r = spawnSync(process.execPath, [path.join(__dirname, 'test-db.js')], { stdio: 'inherit', timeout: 240000 });
+  if (r.status !== 0) failed++;
+}
+
 for (const suite of ['test-app.js', 'test-sync.js']) {
   console.log('\n== ' + suite + ' ==');
   const r = spawnSync(process.execPath, [path.join(__dirname, suite)], { stdio: 'inherit', timeout: 240000 });
