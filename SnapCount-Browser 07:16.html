@@ -1654,7 +1654,8 @@ window.addEventListener('message',e=>{const d=e&&e.data;if(d&&d.source==='snapco
 function snapcountStatusSnapshot(){
   let ready=false;try{const g=G();ready=!!(navScreen==='work'&&g&&g.uploaded&&g.plays.length);}catch(e){}
   let sync=false;try{sync=hudlSyncEnabled();}catch(e){}
-  return {recording:(typeof listening!=='undefined'&&!!listening),syncEnabled:sync,ready:ready};}
+  let mic=false;try{mic=micAvailable();}catch(e){}
+  return {recording:(typeof listening!=='undefined'&&!!listening),syncEnabled:sync,ready:ready,micOk:mic};}
 window.addEventListener('message',e=>{const d=e&&e.data;
   if(!d||d.source!=='snapcount-bridge'||d.type!=='state-request')return;
   try{window.postMessage({source:'snapcount-page',type:'state',reqId:d.reqId,state:snapcountStatusSnapshot()},'*');}catch(err){}});

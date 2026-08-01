@@ -120,7 +120,7 @@
   // later gesture with stale keys.
   window.addEventListener('blur', clearGesture, true);
 
-  chrome.runtime.onMessage.addListener((msg) => {
+  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (!msg) return;
     if (msg.type === 'snapcount-hudl-capture-start') {
       capturing = msg.target;
@@ -131,6 +131,12 @@
       captureTimer = setTimeout(stopCapture, CAPTURE_TIMEOUT_MS);
     } else if (msg.type === 'snapcount-hudl-capture-cancel') {
       stopCapture();
+    } else if (msg.type === 'snapcount-hudl-alive') {
+      // The popup asking "is a live copy of this script actually running on
+      // the Hudl tab, and is the status tag drawn?" — the answer is what
+      // tells a coach whether they need to reload the Hudl tab.
+      sendResponse({ alive: true, top: IS_TOP, tag: !!(hostEl && hostEl.isConnected) });
+      return true;
     }
   });
 
@@ -246,8 +252,20 @@
   }
 
   let lastState = null;
+  // Set once the extension has been reloaded/updated out from under this page.
+  // Chrome leaves the old content script running but permanently cut off, so
+  // it can never learn anything again — showing "Not connected" forever would
+  // be a lie. Say what actually needs doing instead.
+  let orphaned = false;
   function render(state) {
     if (!rowConn || !rowRec) return;
+    if (orphaned) {
+      rowConn.className = 'r warn';
+      txtConn.textContent = 'Reload this page';
+      rowRec.className = 'r';
+      txtRec.textContent = 'Extension was updated';
+      return;
+    }
     if (!state) {
       rowConn.className = 'r';
       txtConn.textContent = 'Not connected';
@@ -267,6 +285,14 @@
     if (state.recording) {
       rowRec.className = 'r rec';
       txtRec.textContent = 'Recording';
+    } else if (state.micOk === false) {
+      // Pressing the remote will never start anything without a mic, so say
+      // that instead of an endless, unexplained "Not recording".
+      rowRec.className = 'r warn';
+      txtRec.textContent = 'No microphone';
+    } else if (state.ready === false) {
+      rowRec.className = 'r warn';
+      txtRec.textContent = 'Open a game first';
     } else {
       rowRec.className = 'r';
       txtRec.textContent = 'Not recording';
@@ -278,15 +304,25 @@
     render(lastState);
   }
 
+  function markOrphaned() {
+    if (orphaned) return;
+    orphaned = true;
+    render(null);
+  }
+
   function pollAppState() {
-    if (!IS_TOP) return;
+    if (!IS_TOP || orphaned) return;
+    // An orphaned content script still has a `chrome` object, but no
+    // runtime.id — checking it is cheaper and more reliable than waiting for
+    // the sendMessage below to throw.
     try {
+      if (!chrome.runtime || !chrome.runtime.id) { markOrphaned(); return; }
       chrome.runtime.sendMessage({ type: 'snapcount-get-app-state' }, (resp) => {
         if (chrome.runtime.lastError || !resp) { setAppState(null); return; }
         setAppState(resp.state);
       });
     } catch (e) {
-      setAppState(null); // extension reloaded out from under this page
+      markOrphaned();
     }
   }
 

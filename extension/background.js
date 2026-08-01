@@ -22,7 +22,7 @@ function askSnapCountTabs() {
     let settled = false;
     const finish = (v) => { if (!settled) { settled = true; resolve(v); } };
     setTimeout(() => finish(null), 1200);
-    chrome.tabs.query({ url: ['file:///*', 'http://localhost/*'] }, (tabs) => {
+    chrome.tabs.query({ url: ['file:///*', 'http://localhost/*', 'http://127.0.0.1/*'] }, (tabs) => {
       if (chrome.runtime.lastError || !tabs || !tabs.length) { finish(null); return; }
       let pending = tabs.length;
       for (const tab of tabs) {
@@ -32,6 +32,31 @@ function askSnapCountTabs() {
             if (--pending === 0) finish(null);
           })
           .catch(() => { if (--pending === 0) finish(null); });
+      }
+    });
+  });
+}
+
+// Is a live copy of content-hudl.js actually running on a Hudl tab? A tab
+// that was already open when the extension was installed or updated never
+// received the script (Chrome only injects on page load), and an orphaned
+// copy can't answer — either way the fix is "reload the Hudl tab", and this
+// is what lets the popup say so instead of leaving the coach guessing.
+function askHudlTabsAlive() {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (v) => { if (!settled) { settled = true; resolve(v); } };
+    setTimeout(() => finish({ tabs: 0, alive: false }), 1200);
+    chrome.tabs.query({ url: ['*://*.hudl.com/*'] }, (tabs) => {
+      if (chrome.runtime.lastError || !tabs || !tabs.length) { finish({ tabs: 0, alive: false }); return; }
+      let pending = tabs.length;
+      for (const tab of tabs) {
+        chrome.tabs.sendMessage(tab.id, { type: 'snapcount-hudl-alive' })
+          .then((resp) => {
+            if (resp && resp.alive) finish({ tabs: tabs.length, alive: true, tag: !!resp.tag });
+            if (--pending === 0) finish({ tabs: tabs.length, alive: false });
+          })
+          .catch(() => { if (--pending === 0) finish({ tabs: tabs.length, alive: false }); });
       }
     });
   });
@@ -93,6 +118,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'snapcount-get-app-state') {
     askSnapCountTabs().then((state) => {
       try { sendResponse({ state }); } catch (e) { /* asker went away */ }
+    });
+    return true;
+  }
+
+  // The popup asking whether the status tag is actually live on the Hudl tab.
+  if (msg.type === 'snapcount-hudl-tag-status') {
+    askHudlTabsAlive().then((r) => {
+      try { sendResponse(r); } catch (e) { /* asker went away */ }
     });
     return true;
   }

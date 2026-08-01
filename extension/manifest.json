@@ -25,7 +25,8 @@
   "host_permissions": [
     "*://*.hudl.com/*",
     "file:///*",
-    "http://localhost/*"
+    "http://localhost/*",
+    "http://127.0.0.1/*"
   ],
   "content_scripts": [
     {
@@ -35,7 +36,7 @@
       "all_frames": true
     },
     {
-      "matches": ["file:///*", "http://localhost/*"],
+      "matches": ["file:///*", "http://localhost/*", "http://127.0.0.1/*"],
       "js": ["content-bridge.js"],
       "run_at": "document_start",
       "all_frames": false

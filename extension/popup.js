@@ -93,11 +93,75 @@ function setStatusRow(rowId, valId, state, text) {
   document.getElementById(valId).textContent = text;
 }
 
+// Chrome only injects content scripts when a page loads, so a Hudl tab that
+// was already open when this extension was installed or updated has no live
+// copy running — no status tag, no key detection, and nothing on screen
+// explaining why. Rather than leave a coach guessing, say it plainly here and
+// offer the one-click fix.
+let hudlTabNeedsReload = false;
+function refreshTagStatus() {
+  chrome.runtime.sendMessage({ type: 'snapcount-hudl-tag-status' }, (resp) => {
+    if (chrome.runtime.lastError || !resp) return;
+    const btn = document.getElementById('reloadHudl');
+    if (!resp.tabs) {
+      hudlTabNeedsReload = false;
+      setStatusRow('rowTag', 'valTag', null, 'No Hudl tab');
+      btn.style.display = 'none';
+      return;
+    }
+    if (resp.alive) {
+      hudlTabNeedsReload = false;
+      setStatusRow('rowTag', 'valTag', 'on', 'Showing on Hudl');
+      btn.style.display = 'none';
+    } else {
+      hudlTabNeedsReload = true;
+      setStatusRow('rowTag', 'valTag', 'warn', 'Reload Hudl tab');
+      btn.style.display = 'block';
+    }
+  });
+}
+
+document.getElementById('reloadHudl').addEventListener('click', () => {
+  // Reloading by tab id needs no "tabs" permission — hudl.com is already in
+  // host_permissions.
+  chrome.tabs.query({ url: ['*://*.hudl.com/*'] }, (tabs) => {
+    if (!tabs) return;
+    for (const t of tabs) chrome.tabs.reload(t.id);
+    setTimeout(refreshTagStatus, 1500);
+  });
+});
+
+// Is the Snap Count tab actually reachable, and if not, why? Opening Snap
+// Count by double-clicking the HTML file is the common case, and Chrome
+// requires a per-extension "Allow access to file URLs" toggle for that to
+// work at all — a step with no on-screen hint anywhere, which silently
+// leaves everything reading "Not connected".
+function refreshAppStatus() {
+  chrome.runtime.sendMessage({ type: 'snapcount-get-app-state' }, (resp) => {
+    if (chrome.runtime.lastError) return;
+    const warn = document.getElementById('fileWarn');
+    if (resp && resp.state) {
+      setStatusRow('rowApp', 'valApp', 'on', resp.state.recording ? 'Recording' : 'Connected');
+      warn.style.display = 'none';
+      return;
+    }
+    setStatusRow('rowApp', 'valApp', 'warn', 'Not found');
+    // Only blame file access when that's genuinely the blocker.
+    try {
+      chrome.extension.isAllowedFileSchemeAccess((allowed) => {
+        warn.style.display = allowed ? 'none' : 'block';
+      });
+    } catch (e) { warn.style.display = 'none'; }
+  });
+}
+
 function refreshStatus() {
   chrome.tabs.query({ url: ['*://*.hudl.com/*'] }, (tabs) => {
     if (tabs && tabs.length) setStatusRow('rowTab', 'valTab', 'on', tabs.length === 1 ? 'Open' : tabs.length + ' open');
     else setStatusRow('rowTab', 'valTab', 'warn', 'Not open');
   });
+  refreshTagStatus();
+  refreshAppStatus();
   chrome.runtime.sendMessage({ type: 'snapcount-get-status' }, (resp) => {
     if (chrome.runtime.lastError || !resp) return;
     const live = resp.lastHudlSignalAt && Date.now() - resp.lastHudlSignalAt < 8000;

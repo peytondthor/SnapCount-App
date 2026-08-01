@@ -33,6 +33,10 @@
   .strow.on .sval{color:var(--go)}
   .strow.warn .sval{color:var(--warn)}
 
+  .fixbtn{display:block;width:100%;text-align:center;border:1px solid var(--warn);background:transparent;color:var(--warn);
+    border-radius:9px;padding:9px;margin:-6px 0 14px;cursor:pointer;font-weight:600;font-size:12.5px;transition:background .15s}
+  .fixbtn:hover{background:rgba(242,163,65,.12)}
+
   .calbtn{display:block;width:100%;text-align:center;border:0;border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer;
     background:linear-gradient(150deg,var(--accent2),var(--accent) 60%,#E2A800);color:#15130a;font-weight:700;font-size:13.5px;
     box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 6px 16px -8px rgba(242,181,0,.55);transition:filter .15s,transform .08s}
@@ -62,6 +66,8 @@
   .fixbody ol{margin:0 0 12px;padding-left:20px;color:#c8d0cc;font-size:12.5px;line-height:1.7}
   .fixbody b{color:var(--chalk)}
   .fixnote{font-size:11px;color:var(--faint);line-height:1.55;border-top:1px solid var(--line);padding-top:12px}
+  .warnnote{border:1px solid var(--warn);border-radius:9px;padding:10px 11px;margin:-6px 0 14px;color:#D9C4A2}
+  .warnnote b{color:var(--warn);font-weight:600}
 
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -92,6 +98,14 @@
     <div class="statuscard">
       <div class="strow" id="rowTab"><span class="sdot"></span><span class="slab">Hudl tab</span><span class="sval" id="valTab">Checking…</span></div>
       <div class="strow" id="rowSig"><span class="sdot"></span><span class="slab">Key signal</span><span class="sval" id="valSig">Nothing yet</span></div>
+      <div class="strow" id="rowApp"><span class="sdot"></span><span class="slab">Snap Count</span><span class="sval" id="valApp">Checking&hellip;</span></div>
+      <div class="strow" id="rowTag"><span class="sdot"></span><span class="slab">Status tag</span><span class="sval" id="valTag">Checking&hellip;</span></div>
+    </div>
+    <button class="fixbtn" id="reloadHudl" style="display:none">Reload my Hudl tab</button>
+    <div class="fixnote warnnote" id="fileWarn" style="display:none">
+      <b>Snap Count is opened from a file, but this extension can&rsquo;t read files yet.</b>
+      Go to <b>chrome://extensions</b> &rarr; Snap Count &rarr; <b>Details</b>, switch on
+      <b>Allow access to file URLs</b>, then reload your Snap Count tab.
     </div>
 
     <button class="calbtn" id="openCalibrate">Program my remote →</button>

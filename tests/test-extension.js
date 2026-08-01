@@ -508,5 +508,129 @@ const { loadPlaywright, check, failCount, launchExtension, serveApp, bootToSampl
     }
   }
 
+  console.log('EXT 9 — popup says so when a Hudl tab has no live copy of the script');
+  {
+    // The reported symptom: extension installed, Hudl tab open, but no status
+    // tag anywhere and no explanation. Cause: Chrome only injects content
+    // scripts when a page LOADS, so a Hudl tab that predates the install (or
+    // an extension update) is running nothing. The popup must detect that and
+    // say what to do rather than looking fine.
+    const FAKE_HOST = 'sc-test-alive.hudl.com';
+    const HUDL_PORT = 8798;
+    const HOSTS_PATH = '/etc/hosts';
+    let originalHosts = null, canEditHosts = false;
+    try { originalHosts = fs.readFileSync(HOSTS_PATH, 'utf8'); fs.writeFileSync(HOSTS_PATH, originalHosts); canEditHosts = true; } catch (e) {}
+
+    if (!canEditHosts) {
+      console.log('  SKIPPED — no write access to /etc/hosts in this environment');
+    } else {
+      let hudlServer = null, ctx = null;
+      try {
+        fs.writeFileSync(HOSTS_PATH, originalHosts + `\n127.0.0.1 ${FAKE_HOST}\n`);
+        hudlServer = http.createServer((req, res) => {
+          res.setHeader('Content-Type', 'text/html');
+          res.end(fs.readFileSync(path.join(__dirname, 'fixtures', 'hudlframe', req.url === '/frame.html' ? 'frame.html' : 'top.html')));
+        });
+        await new Promise((r) => hudlServer.listen(HUDL_PORT, '0.0.0.0', r));
+
+        const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-ext-'));
+        let extId;
+        ({ ctx, extId } = await launchExtension(chromium, userDataDir));
+
+        const popup = await ctx.newPage();
+        await popup.goto(`chrome-extension://${extId}/popup.html`);
+        await popup.waitForTimeout(600);
+        const noTab = await popup.$eval('#valTag', (el) => el.textContent);
+        check('with no Hudl tab open the popup says "No Hudl tab"', /No Hudl tab/.test(noTab), noTab);
+
+        // A healthy Hudl tab: loaded while the extension was already present.
+        const hudl = await ctx.newPage();
+        await hudl.goto(`http://${FAKE_HOST}:${HUDL_PORT}/top.html`);
+        await hudl.waitForTimeout(1200);
+        await popup.reload();
+        await popup.waitForTimeout(900);
+        const healthy = await popup.$eval('#valTag', (el) => el.textContent);
+        check('a properly-loaded Hudl tab reports the tag is showing', /Showing on Hudl/.test(healthy), healthy);
+        const btnHiddenWhenFine = await popup.$eval('#reloadHudl', (el) => getComputedStyle(el).display === 'none');
+        check('no "reload" prompt when everything is working', btnHiddenWhenFine);
+
+        // The broken case — a Hudl tab that exists but has no live script —
+        // can't be produced authentically in this harness: every way of
+        // opening a *.hudl.com URL here also injects the script, and the one
+        // real trigger (reloading the extension under an already-open tab)
+        // leaves a CLI-loaded unpacked extension unreachable, as found
+        // earlier in this project. So the two states above are verified end
+        // to end for real, and this third one stubs only the background's
+        // answer, to verify the part that was genuinely untested: that the
+        // popup renders that answer as an actionable warning rather than
+        // looking fine.
+        await hudl.close();
+        await popup.reload();
+        await popup.waitForTimeout(300);
+        await popup.evaluate(() => {
+          const real = chrome.runtime.sendMessage.bind(chrome.runtime);
+          chrome.runtime.sendMessage = (msg, cb) => {
+            if (msg && msg.type === 'snapcount-hudl-tag-status') { cb({ tabs: 1, alive: false }); return; }
+            return real(msg, cb);
+          };
+        });
+        await popup.waitForTimeout(1800); // let the 1.5s status poll run
+        const broken = await popup.$eval('#valTag', (el) => el.textContent);
+        check('a Hudl tab with no live script is reported, not shown as fine', /Reload Hudl tab/.test(broken), broken);
+        const btnShown = await popup.$eval('#reloadHudl', (el) => getComputedStyle(el).display !== 'none');
+        check('the one-click "Reload my Hudl tab" fix is offered', btnShown);
+        const rowWarn = await popup.$eval('#rowTag', (el) => el.className);
+        check('that row is flagged as needing attention', /warn/.test(rowWarn), rowWarn);
+      } finally {
+        if (ctx) await ctx.close();
+        if (hudlServer) hudlServer.close();
+        fs.writeFileSync(HOSTS_PATH, originalHosts);
+      }
+    }
+  }
+
+  console.log('EXT 10 — popup diagnoses WHY Snap Count is unreachable, and 127.0.0.1 works');
+  {
+    const APP_PORT = 8799;
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-ext-'));
+    const { ctx, extId } = await launchExtension(chromium, userDataDir);
+    const appServer = await serveApp(APP_PORT);
+    try {
+      const popup = await ctx.newPage();
+      await popup.goto(`chrome-extension://${extId}/popup.html`);
+      await popup.waitForTimeout(1400);
+      const none = await popup.$eval('#valApp', (el) => el.textContent);
+      check('with Snap Count closed the popup says "Not found"', /Not found/.test(none), none);
+
+      // 127.0.0.1 used to be unmatched by the manifest (Chrome treats it as a
+      // different host from "localhost"), so a coach serving the app there got
+      // a permanent, unexplained "Not connected".
+      const app = await ctx.newPage();
+      await bootToSample(app, `http://127.0.0.1:${APP_PORT}/`);
+      await app.evaluate(() => { curSettings().hudlSync = true; });
+      await popup.reload();
+      const found = await waitFor(async () => {
+        const t = await popup.$eval('#valApp', (el) => el.textContent);
+        return /Connected|Recording/.test(t) ? t : null;
+      }, 10000);
+      check('Snap Count served on 127.0.0.1 is now reachable', !!found, found);
+
+      const warnHidden = await popup.$eval('#fileWarn', (el) => getComputedStyle(el).display === 'none');
+      check('no file-access warning shown when the app is reachable', warnHidden);
+
+      // Recording state should surface in the popup too, not just on Hudl.
+      await app.evaluate(() => { listening = true; });
+      const rec = await waitFor(async () => {
+        const t = await popup.$eval('#valApp', (el) => el.textContent);
+        return /Recording/.test(t) ? t : null;
+      }, 10000);
+      check('popup reflects live recording state', !!rec, rec);
+      await app.evaluate(() => { listening = false; });
+    } finally {
+      await ctx.close();
+      appServer.close();
+    }
+  }
+
   process.exit(failCount() ? 1 : 0);
 })().catch((e) => { console.error('SUITE CRASH:', e); process.exit(1); });
