@@ -839,5 +839,90 @@ const { loadPlaywright, check, failCount, launchExtension, serveApp, bootToSampl
     }
   }
 
+  console.log('EXT 14 — the on-screen display shows the auto-pause, and calibration is unaffected');
+  {
+    const FAKE_HOST = 'sc-test-pause.hudl.com';
+    const HUDL_PORT = 8801;
+    const HOSTS_PATH = '/etc/hosts';
+    let originalHosts = null, canEditHosts = false;
+    try { originalHosts = fs.readFileSync(HOSTS_PATH, 'utf8'); fs.writeFileSync(HOSTS_PATH, originalHosts); canEditHosts = true; } catch (e) {}
+
+    if (!canEditHosts) {
+      console.log('  SKIPPED — no write access to /etc/hosts in this environment');
+    } else {
+      let server = null, ctx = null;
+      try {
+        fs.writeFileSync(HOSTS_PATH, originalHosts + `\n127.0.0.1 ${FAKE_HOST}\n`);
+        server = http.createServer((req, res) => {
+          res.setHeader('Content-Type', 'text/html');
+          res.end(fs.readFileSync(path.join(__dirname, 'fixtures', 'hudlframe', req.url === '/frame.html' ? 'frame.html' : 'top.html')));
+        });
+        await new Promise((r) => server.listen(HUDL_PORT, '0.0.0.0', r));
+
+        const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-ext-'));
+        let extId;
+        ({ ctx, extId } = await launchExtension(chromium, userDataDir));
+
+        const app = await ctx.newPage();
+        await app.goto(`chrome-extension://${extId}/snapcount.html`);
+        await bootLoadedPage(app);
+        await app.evaluate(() => {
+          window.__realStart = startMic; window.__realStop = stopMic;
+          startMic = () => { setMic(true); };
+          stopMic = () => { setMic(false); };
+        });
+
+        const hudl = await ctx.newPage();
+        await hudl.goto(`http://${FAKE_HOST}:${HUDL_PORT}/top.html`);
+        await hudl.waitForTimeout(900);
+        const readRec = () => hudl.evaluate(() => {
+          const h = document.getElementById('snapcount-hudl-status');
+          if (!h || !h.shadowRoot) return null;
+          const rows = [...h.shadowRoot.querySelectorAll('.r')];
+          return rows[1] ? rows[1].textContent.trim() : null;
+        });
+
+        await app.evaluate(() => { startMic(); });
+        const showsRec = await waitFor(async () => (await readRec()) === 'Recording' ? true : null, 10000);
+        check('display shows Recording while recording', !!showsRec);
+
+        // Force the idle deadline rather than waiting the full 12s.
+        await app.evaluate(() => { _lastVoiceAt = 0; armIdleTimer(50); });
+        const showsPaused = await waitFor(async () => {
+          const t = await readRec();
+          return /Paused/.test(t || '') ? t : null;
+        }, 10000);
+        check('display shows the auto-pause in plain words', !!showsPaused, showsPaused);
+
+        // And it comes back on the next play movement.
+        await app.evaluate(() => { $('next').click(); });
+        const backToRec = await waitFor(async () => (await readRec()) === 'Recording' ? true : null, 10000);
+        check('display returns to Recording once a play moves', !!backToRec);
+
+        // Calibration must not be able to feed the idle timer: a capture sends
+        // a different message than a play movement, so a long gap between
+        // calibration presses can never resume or keep alive a tagging session.
+        await app.evaluate(() => { stopMic(); _idlePaused = true; });
+        const cal = await ctx.newPage();
+        await cal.goto(`chrome-extension://${extId}/calibrate.html`);
+        await cal.waitForTimeout(300);
+        await cal.click('#listenNext');
+        await cal.waitForTimeout(200);
+        await cal.keyboard.down('ArrowRight'); await cal.keyboard.up('ArrowRight');
+        await cal.waitForTimeout(600);
+        const capturedOk = await cal.$eval('#useNext', (el) => !el.disabled);
+        check('calibration still captures a press normally', capturedOk);
+        const stillPaused = await app.evaluate(() => idlePaused() === true && listening === false);
+        check('a calibration press does not falsely resume recording', stillPaused);
+
+        await app.evaluate(() => { startMic = window.__realStart; stopMic = window.__realStop; setMic(false); });
+      } finally {
+        if (ctx) await ctx.close();
+        if (server) server.close();
+        fs.writeFileSync(HOSTS_PATH, originalHosts);
+      }
+    }
+  }
+
   process.exit(failCount() ? 1 : 0);
 })().catch((e) => { console.error('SUITE CRASH:', e); process.exit(1); });

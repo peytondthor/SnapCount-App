@@ -294,6 +294,12 @@
     if (state.recording) {
       rowRec.className = 'r rec';
       txtRec.textContent = 'Recording';
+    } else if (state.paused) {
+      // Recording stopped itself because nothing has happened for a while.
+      // The next play movement starts it again — say that, so an idle screen
+      // never looks like something is broken.
+      rowRec.className = 'r warn';
+      txtRec.textContent = 'Paused — no activity';
     } else if (state.micOk === false) {
       // Pressing the remote will never start anything without a mic, so say
       // that instead of an endless, unexplained "Not recording".

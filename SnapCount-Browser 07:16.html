@@ -1342,8 +1342,8 @@ function renderNav(){const g=G(),n=g.plays.length;$('posNow').textContent=n?g.cu
 function objVal(cn){const g=G(),col=M().obj[cn],p=g.plays[g.cursor];return col&&p?(p[col]??''):'';}
 function renderObj(){const order=[["play","#"],["odk","O/D/K"],["dndist","DN & DIST"],["hash","HASH"],["yard","YARD LN"],["type","PLAY TYPE"],["result","RESULT"],["gain","GN/LS"]];
   const box=$('objcard');box.innerHTML='';const _m=M();order.forEach(([key,lab])=>{if(key==='dndist'){if(isHidden(_m,_m.obj.dn)&&isHidden(_m,_m.obj.dist))return;}else{const _oc=_m.obj[key];if(_oc&&isHidden(_m,_oc))return;}let v;if(key==="dndist"){const d=objVal("dn"),di=objVal("dist");v=(d||di)?((d||'?')+' & '+(di||'?')):'';}else v=objVal(key);const el=document.createElement('div');el.className='obj'+(v?'':' miss');el.innerHTML=`<div class="k">${lab}</div><div class="v">${v?esc(v):'\u2014'}</div>`;box.appendChild(el);});if(typeof renderQuickChips==='function'&&workView!=='analytics'){if(typeof swipeOn!=='undefined'&&swipeOn){renderSwipe();}else{renderQuickChips();renderLiveTend();}}}
-$('prev').onclick=()=>{const g=G();const i=odkStep(g,M(),g.cursor,-1);if(i>=0){g.cursor=i;renderNav();renderObj();renderBody();updateWarn();}};
-$('next').onclick=()=>{const g=G();const i=odkStep(g,M(),g.cursor,1);if(i>=0){g.cursor=i;applyCarry(g.cursor);renderNav();renderObj();renderBody();updateWarn();}};
+$('prev').onclick=()=>{noteActivity();const g=G();const i=odkStep(g,M(),g.cursor,-1);if(i>=0){g.cursor=i;renderNav();renderObj();renderBody();updateWarn();}};
+$('next').onclick=()=>{noteActivity();const g=G();const i=odkStep(g,M(),g.cursor,1);if(i>=0){g.cursor=i;applyCarry(g.cursor);renderNav();renderObj();renderBody();updateWarn();}};
 function structureLocked(){return SETT('lockStructure')!==false;}
 function renderLockRow(){const el=$('lockRow');if(!el)return;const locked=structureLocked();const dn=dupTerms(M()).length;
   el.innerHTML='<span class="lk">'+(locked?'\u{1F512} Columns are protected so you don\u2019t delete one by accident \u2014 you can still add tags anytime.':'\u{1F513} Editing on \u2014 you can delete columns now. Turn protection back on when you\u2019re done.')+'</span>'
@@ -1532,18 +1532,55 @@ function restoreFilm(){}
 
 /* speech */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let recog=null;
+/* ===== auto-pause recording when nothing is happening =====================
+   If a coach steps away or the film sits idle, recording would otherwise run
+   the whole time and capture dead air. After IDLE_PAUSE_MS with no play
+   movement, recording stops on its own; the next play movement starts it
+   again. Change the threshold here — it is not repeated anywhere else. */
+const IDLE_PAUSE_MS=12000;
+/* "Activity" is a coach moving through plays, from any source: the Hudl
+   remote, the on-screen next/prev/log buttons, or the app's own keyboard
+   equivalents. Talking is deliberately NOT activity — but see SPEECH_GRACE_MS,
+   which stops a pause landing in the middle of a sentence. Reconnect and
+   status traffic never reaches here, so waking up idle can't fake activity. */
+const SPEECH_GRACE_MS=2000;
+let _idleTimer=null,_idlePaused=false,_lastVoiceAt=0;
+function idlePaused(){return _idlePaused;}
+function clearIdleTimer(){if(_idleTimer){clearTimeout(_idleTimer);_idleTimer=null;}}
+function armIdleTimer(ms){clearIdleTimer();if(!listening)return;_idleTimer=setTimeout(idlePauseNow,ms==null?IDLE_PAUSE_MS:ms);}
+function idlePauseNow(){_idleTimer=null;if(!listening)return;
+  /* Never cut someone off mid-sentence: if words are still arriving, wait
+     for the thought to finish rather than committing half a call. */
+  if(Date.now()-_lastVoiceAt<SPEECH_GRACE_MS){armIdleTimer(SPEECH_GRACE_MS);return;}
+  /* Stop through the normal path so anything already said is committed
+     exactly as if the coach had pressed next — starting the mic clears the
+     buffer, so pausing any other way would throw their words away. */
+  stopMic();_idlePaused=true;updateHudlBadge();}
+/* Call on any real play movement. resumeIfPaused=false when the caller starts
+   the mic itself (the remote and the Space toggle already do), so we never
+   start it twice. */
+function noteActivity(resumeIfPaused){
+  const wasPaused=_idlePaused;_idlePaused=false;
+  if(wasPaused&&resumeIfPaused!==false&&!listening){
+    try{const g=G();if(navScreen==='work'&&micAvailable()&&g&&g.uploaded&&g.plays.length)startMic();}catch(e){}
+  }
+  armIdleTimer();
+  if(wasPaused)updateHudlBadge();}
 let voiceBuf='';function activeLiveEl(){return (swipeOn&&$('swLive'))?$('swLive'):$('talkLive');}function clearVoiceUI(){voiceBuf='';const a=$('talkLive');if(a)a.textContent='';const b=$('swLive');if(b)b.textContent='';}
 const CapSR=(window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.SpeechRecognition)||null;
 function micAvailable(){return !!(SR||CapSR);}
 let finishTimer=null;
 function finishVoice(){if(parsing){setTimeout(finishVoice,500);return;}const t=voiceBuf.trim();if(!t)return;voiceBuf='';const _lv=activeLiveEl();if(_lv)_lv.textContent='';activeUtterEl().value=t;logCurrent();}
-if(SR){recog=new SR();recog.lang='en-US';recog.interimResults=true;recog.continuous=false;recog.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;voiceBuf=t.trim();const _lv=activeLiveEl();if(_lv)_lv.textContent=voiceBuf;};
+if(SR){recog=new SR();recog.lang='en-US';recog.interimResults=true;recog.continuous=false;recog.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;voiceBuf=t.trim();_lastVoiceAt=Date.now();const _lv=activeLiveEl();if(_lv)_lv.textContent=voiceBuf;};
   recog.onend=()=>{if(listening){listening=false;setMic(false);}if(finishTimer){clearTimeout(finishTimer);finishTimer=null;}finishVoice();};
   recog.onerror=ev=>{listening=false;setMic(false);if(ev.error==='not-allowed'||ev.error==='service-not-allowed')setStatus('Mic blocked here. Use OS dictation \u2014 click the box, then <b>Win + H</b> / <b>double-tap Fn</b>.',true);};}
-function setMic(on){listening=on;$('talk').classList.toggle('live',on);$('talk').classList.toggle('novoice',!on&&!micAvailable());$('talktext').textContent=on?'Listening\u2026 tap to stop':(micAvailable()?'Start talking':'Tap here to type instead');const sr=$('swRec');if(sr){sr.classList.toggle('live',on);sr.classList.toggle('novoice',!on&&!micAvailable());const l=sr.querySelector('.swreclbl');if(l)l.textContent=on?'Listening\u2026':(micAvailable()?'Talk':'Type instead');}}
+function setMic(on){listening=on;
+  /* The idle countdown lives exactly as long as the mic does. */
+  if(on){_idlePaused=false;armIdleTimer();}else{clearIdleTimer();}
+  $('talk').classList.toggle('live',on);$('talk').classList.toggle('novoice',!on&&!micAvailable());$('talktext').textContent=on?'Listening\u2026 tap to stop':(micAvailable()?'Start talking':'Tap here to type instead');const sr=$('swRec');if(sr){sr.classList.toggle('live',on);sr.classList.toggle('novoice',!on&&!micAvailable());const l=sr.querySelector('.swreclbl');if(l)l.textContent=on?'Listening\u2026':(micAvailable()?'Talk':'Type instead');}}
 if(!micAvailable())setMic(false);
 function _capBegin(){try{CapSR.removeAllListeners&&CapSR.removeAllListeners();}catch(e){}
-  try{CapSR.addListener('partialResults',d=>{const t=(d&&d.matches&&d.matches[0])||'';if(t){voiceBuf=t;const _lv=activeLiveEl();if(_lv)_lv.textContent=t;}});}catch(e){}
+  try{CapSR.addListener('partialResults',d=>{const t=(d&&d.matches&&d.matches[0])||'';if(t){voiceBuf=t;_lastVoiceAt=Date.now();const _lv=activeLiveEl();if(_lv)_lv.textContent=t;}});}catch(e){}
   CapSR.start({language:'en-US',maxResults:1,partialResults:true,popup:false}).then(r=>{const t=(r&&r.matches&&r.matches[0])||'';if(t)voiceBuf=t;if(listening)setMic(false);if(finishTimer){clearTimeout(finishTimer);finishTimer=null;}finishVoice();}).catch(()=>{setMic(false);});}
 function startMic(){
   if(CapSR){clearVoiceUI();activeUtterEl().value='';setMic(true);
@@ -1552,10 +1589,10 @@ function startMic(){
     return;}
   if(!recog){setStatus('No on-page mic here. Use OS dictation: click the box, then <b>Win + H</b> / <b>double-tap Fn</b>.',true);activeUtterEl().focus();return;}try{clearVoiceUI();activeUtterEl().value='';recog.start();setMic(true);}catch(e){}}
 function stopMic(){if(CapSR){setMic(false);try{CapSR.stop();}catch(e){}if(finishTimer)clearTimeout(finishTimer);finishTimer=setTimeout(()=>{finishTimer=null;finishVoice();},450);return;}if(recog){try{recog.stop();}catch(e){}}setMic(false);if(finishTimer)clearTimeout(finishTimer);finishTimer=setTimeout(()=>{finishTimer=null;finishVoice();},450);}
-$('talk').onclick=()=>listening?stopMic():startMic();
-$('logbtn').onclick=logCurrent;$('hudlHelpOpen').onclick=e=>{e.preventDefault();$('hudlHelp').style.display='block';};$('hudlHelpClose').onclick=()=>{$('hudlHelp').style.display='none';};const _swp=$('statsWrap');if(_swp)_swp.addEventListener('toggle',()=>{if(_swp.open)renderQuickStats();});
-$('utter').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();logCurrent();}});
-document.addEventListener('keydown',e=>{const a=document.activeElement;if(!G()||!G().uploaded)return;const typing=a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA');if(e.code==='Space'&&!typing){e.preventDefault();listening?stopMic():startMic();}else if(e.key==='ArrowDown'&&!typing){e.preventDefault();$('next').click();}else if(e.key==='ArrowUp'&&!typing){e.preventDefault();$('prev').click();}});
+$('talk').onclick=()=>{noteActivity(false);listening?stopMic():startMic();};
+$('logbtn').onclick=()=>{noteActivity();logCurrent();};$('hudlHelpOpen').onclick=e=>{e.preventDefault();$('hudlHelp').style.display='block';};$('hudlHelpClose').onclick=()=>{$('hudlHelp').style.display='none';};const _swp=$('statsWrap');if(_swp)_swp.addEventListener('toggle',()=>{if(_swp.open)renderQuickStats();});
+$('utter').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();noteActivity();logCurrent();}});
+document.addEventListener('keydown',e=>{const a=document.activeElement;if(!G()||!G().uploaded)return;const typing=a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA');if(e.code==='Space'&&!typing){e.preventDefault();noteActivity(false);listening?stopMic():startMic();}else if(e.key==='ArrowDown'&&!typing){e.preventDefault();noteActivity();$('next').click();}else if(e.key==='ArrowUp'&&!typing){e.preventDefault();noteActivity();$('prev').click();}});
 function matrix(){const g=G(),m=M();const cols=m.columns.filter(c=>c.name!==UNREC);return{head:cols.map(c=>c.name),body:g.plays.map(r=>cols.map(c=>r[c.name]??''))};}
 function safe(s){return String(s).replace(/[^a-z0-9]+/gi,'_').toLowerCase();}
 $('csv').onclick=async()=>{const g=G();if(!g||!g.plays.length){flash('Nothing to export');return;}if(curSettings().confirmExport&&!confirm('Export Wk'+g.week+' '+g.name+' to CSV?'))return;const {head,body}=matrix();const q=v=>/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v;const csv=[head.map(q).join(','),...body.map(r=>r.map(q).join(','))].join('\n');const fname=`hudl_${active}_wk${g.week}_${safe(g.name)}.csv`;if(DESKTOP&&window.snapcount.exportCsv){const pth=await window.snapcount.exportCsv(fname,csv);if(pth)flash('Saved CSV to disk');return;}const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download=fname;a.click();URL.revokeObjectURL(url);flash('CSV downloaded');};
@@ -1650,9 +1687,11 @@ function updateHudlBadge(){const b=$('hudlSyncBadge');if(!b)return;
   if(!hudlSyncEnabled()){b.style.display='none';return;}
   const live=_hudlConnectedAt&&(Date.now()-_hudlConnectedAt<4000);
   b.style.display='inline-flex';b.className='hsyncbadge '+(live?'live':'waiting');
+  if(_idlePaused){b.className='hsyncbadge waiting';b.innerHTML='<span class="hd"></span>Paused \u2014 no activity';return;}
   b.innerHTML='<span class="hd"></span>'+(live?'Remote connected':'Remote ready \u2014 press next play to start');}
 setInterval(()=>{if(hudlSyncEnabled())updateHudlBadge();},2000);
 function handleHudlNavSignal(){if(!hudlSyncEnabled())return;
+  noteActivity(false);
   const now=Date.now();if(now-_hudlLastSignalAt<400)return;_hudlLastSignalAt=now;_hudlConnectedAt=now;updateHudlBadge();
   if(navScreen!=='work')return;
   const g=G();if(!g||!g.uploaded||!g.plays.length)return;
@@ -1670,7 +1709,7 @@ function snapcountStatusSnapshot(){
   let ready=false;try{const g=G();ready=!!(navScreen==='work'&&g&&g.uploaded&&g.plays.length);}catch(e){}
   let sync=false;try{sync=hudlSyncEnabled();}catch(e){}
   let mic=false;try{mic=micAvailable();}catch(e){}
-  return {recording:(typeof listening!=='undefined'&&!!listening),syncEnabled:sync,ready:ready,micOk:mic};}
+  return {recording:(typeof listening!=='undefined'&&!!listening),paused:!!_idlePaused,syncEnabled:sync,ready:ready,micOk:mic};}
 window.addEventListener('message',e=>{const d=e&&e.data;
   if(!d||d.source!=='snapcount-bridge'||d.type!=='state-request')return;
   try{window.postMessage({source:'snapcount-page',type:'state',reqId:d.reqId,state:snapcountStatusSnapshot()},'*');}catch(err){}});
@@ -1943,8 +1982,8 @@ function activeUtterEl(){return (swipeOn&&$('swUtter'))?$('swUtter'):$('utter');
 function renderTagMode(){const st=$('startTagBar'),gt=$('gridTag'),sv=$('swipeView');if(!gt||!sv)return;if(typeof renderColFilter==='function')renderColFilter();if(swipeOn){document.body.classList.add('swipemode');if(st)st.style.display='none';gt.style.display='none';sv.style.display='flex';renderSwipe();}else{document.body.classList.remove('swipemode');if(st)st.style.display='';gt.style.display='block';sv.style.display='none';}}
 function openSwipe(){const g=G();if(!g||!g.plays.length){flash('Add a game first');return;}swipeOn=true;renderTagMode();pushNav({nav:'swipe',cat:active});}
 function closeSwipe(){const _gw=$('gridWrap');if(_gw)_gw.open=true;if(history.state&&history.state.nav==='swipe'){history.back();}else{swipeOn=false;stopMic();renderTagMode();applyPageView();}}
-function swNext(){const g=G();if(!g)return;const i=swStep(g,M(),g.cursor,1);if(i>=0){swipeAnim='left';g.cursor=i;applyCarry(g.cursor);renderNav();renderObj();renderBody();updateWarn();}}
-function swPrev(){const g=G();if(!g)return;const i=swStep(g,M(),g.cursor,-1);if(i>=0){swipeAnim='right';g.cursor=i;renderNav();renderObj();renderBody();updateWarn();}}
+function swNext(){noteActivity();const g=G();if(!g)return;const i=swStep(g,M(),g.cursor,1);if(i>=0){swipeAnim='left';g.cursor=i;applyCarry(g.cursor);renderNav();renderObj();renderBody();updateWarn();}}
+function swPrev(){noteActivity();const g=G();if(!g)return;const i=swStep(g,M(),g.cursor,-1);if(i>=0){swipeAnim='right';g.cursor=i;renderNav();renderObj();renderBody();updateWarn();}}
 function swField(m,c,p){const name=c.name,val=String(p[name]||''),isNum=!!m.numeric[name],known=(m.known[name]||[]),isPlay=(m.obj.play===name);let ctrl='';
   if(isNum||isPlay||!known.length){ctrl='<input class="swinput" data-col="'+esc(name)+'" value="'+esc(val)+'"'+(isNum?' inputmode="numeric"':'')+'/>';}
   else{const opts=['<option value="">\u2014</option>','<option value="__add">+ Add a new tag\u2026</option>'];let found=false;known.forEach(v=>{const sel=canon(v)===canon(val)?' selected':'';if(sel)found=true;opts.push('<option'+sel+'>'+esc(v)+'</option>');});if(val&&!found)opts.splice(1,0,'<option selected>'+esc(val)+'</option>');opts.push('<option value="__type">\u270e Type just this play\u2026</option>');
@@ -1975,7 +2014,7 @@ function renderSwipe(){const box=$('swipeView');if(!box)return;const g=G(),m=M()
   const done=g.plays.filter(x=>isPlayTagged(m,x)).length;const swPct=Math.round(100*done/n);
   html+='<div class="swnav"><button class="swnavbtn" id="swPrev"'+(swStep(g,m,g.cursor,-1)<0?' disabled':'')+'>\u2190 Prev</button><div class="swprog"><span class="drivefield sm"><i class="df-fill" style="width:'+swPct+'%"></i><b class="df-ball" style="left:'+swPct+'%"></b></span><span class="swprog-t">'+swPct+'% tagged'+(p._flag?' \u00b7 \u26a0 needs sorting':'')+'</span></div><button class="swnavbtn" id="swNext"'+(swStep(g,m,g.cursor,1)<0?' disabled':'')+'>Next \u2192</button></div>';
   box.innerHTML=html;swipeAnim='';
-  $('swExit').onclick=closeSwipe;$('swRec').onclick=()=>listening?stopMic():startMic();$('swFill').onclick=logCurrent;const _ab=$('swAddBtn');if(_ab)_ab.onclick=()=>{_ab.style.display='none';const s=$('swAddSel');s.style.display='';const hh=document.querySelector('.swaddhint');if(hh)hh.style.display='';s.focus();};$('swUtter').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();logCurrent();}});
+  $('swExit').onclick=closeSwipe;$('swRec').onclick=()=>{noteActivity(false);listening?stopMic():startMic();};$('swFill').onclick=()=>{noteActivity();logCurrent();};const _ab=$('swAddBtn');if(_ab)_ab.onclick=()=>{_ab.style.display='none';const s=$('swAddSel');s.style.display='';const hh=document.querySelector('.swaddhint');if(hh)hh.style.display='';s.focus();};$('swUtter').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();logCurrent();}});
   const _saa=$('swAutoAdv');if(_saa)_saa.onchange=e=>{curSettings().swipeAutoAdvance=e.target.checked;scheduleSave();};
   box.querySelectorAll('[data-swodk]').forEach(b=>b.onclick=()=>{const k=b.dataset.swodk;swOdk[k]=!swOdk[k];const g2=G(),m2=M();if(!swMatch(m2,g2.plays[g2.cursor])){const i=swFirst(g2,m2);if(i>=0)g2.cursor=i;}renderNav();renderBody();updateWarn();renderObj();});
   const su=$('swUtter');if(su)su.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();logCurrent();}});
