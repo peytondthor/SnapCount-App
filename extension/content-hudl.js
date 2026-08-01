@@ -106,8 +106,12 @@
     const prevKeys = (cfg.hudlPrevKeys || DEFAULTS.hudlPrevKeys).slice().sort();
     if (setsEqual(snapshot, nextKeys)) {
       send({ type: 'snapcount-hudl-navkey', key: 'next' });
+      flashOverlay();
+      setTimeout(pollAppState, 350); // recording state just changed — refresh promptly
     } else if (setsEqual(snapshot, prevKeys)) {
       send({ type: 'snapcount-hudl-navkey', key: 'previous' });
+      flashOverlay();
+      setTimeout(pollAppState, 350);
     }
   }, true);
 
@@ -132,4 +136,172 @@
 
   // Let the background worker know a Hudl tab is present, for status displays.
   send({ type: 'snapcount-hudl-active' });
+
+  /* ===== Always-visible status tag =========================================
+     A coach watching film fullscreen can't see Chrome's toolbar, the
+     extension popup, or the Snap Count tab — so the only place a status can
+     live and still be glanceable is on the Hudl page itself. Two plain rows:
+     is Snap Count connected, and is it recording.
+
+     Deliberate constraints:
+       - pointer-events:none, so it can never swallow a click meant for Hudl.
+       - Shadow DOM, so Hudl's stylesheets can't restyle it and its styles
+         can't leak into Hudl.
+       - Top frame only (this script runs in every same-origin frame since
+         all_frames:true) so exactly one tag is drawn, and only one frame
+         polls.
+       - State is pulled fresh from the Snap Count tab each time; nothing is
+         cached or timestamped, so it cannot go stale the way the old popup
+         status did when Chrome recycled the background worker.
+     ======================================================================= */
+  const IS_TOP = window.top === window;
+  const OVERLAY_ID = 'snapcount-hudl-status';
+  const POLL_MS = 4000;
+  let hostEl = null, rowConn = null, rowRec = null, txtConn = null, txtRec = null, wrapEl = null;
+  let flashTimer = null;
+
+  function setImportant(el, props) {
+    for (const k of Object.keys(props)) el.style.setProperty(k, props[k], 'important');
+  }
+
+  function buildOverlay() {
+    if (!IS_TOP) return null;
+    const parent = document.body || document.documentElement;
+    if (!parent) return null;
+    if (hostEl && hostEl.isConnected) return hostEl;
+
+    hostEl = document.createElement('div');
+    hostEl.id = OVERLAY_ID;
+    // Inline + !important so Hudl's own CSS can't move, shrink or hide it.
+    setImportant(hostEl, {
+      position: 'fixed', top: '10px', right: '10px', 'z-index': '2147483647',
+      'pointer-events': 'none', margin: '0', padding: '0', width: 'auto', height: 'auto',
+      display: 'block', visibility: 'visible', opacity: '1', transform: 'none',
+    });
+
+    const sh = hostEl.attachShadow({ mode: 'open' });
+    const style = document.createElement('style');
+    style.textContent = [
+      ".w{font:600 12px/1.35 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;",
+      'background:rgba(12,20,16,.93);border:1px solid rgba(255,255,255,.15);border-radius:10px;',
+      'padding:7px 10px;box-shadow:0 6px 20px -8px rgba(0,0,0,.85);min-width:126px;transition:box-shadow .18s}',
+      '.w.flash{box-shadow:0 0 0 2px #F2B500,0 6px 20px -8px rgba(0,0,0,.85)}',
+      '.b{font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:#7E8B85;margin-bottom:5px}',
+      '.r{display:flex;align-items:center;gap:7px;color:#8A9590;white-space:nowrap}',
+      '.r+.r{margin-top:4px}',
+      '.d{width:8px;height:8px;border-radius:50%;background:#6C7873;flex:0 0 auto}',
+      '.r.on{color:#EAEFEA}.r.on .d{background:#4FB477;box-shadow:0 0 7px rgba(79,180,119,.7)}',
+      '.r.warn{color:#F2A341}.r.warn .d{background:#F2A341}',
+      '.r.rec{color:#FF6B60}.r.rec .d{background:#FF5A4E;box-shadow:0 0 7px rgba(255,90,78,.75);animation:p 1.2s infinite}',
+      '@keyframes p{0%,100%{opacity:1}50%{opacity:.3}}',
+      '@media (prefers-reduced-motion:reduce){.r.rec .d{animation:none}}',
+    ].join('');
+
+    wrapEl = document.createElement('div');
+    wrapEl.className = 'w';
+    const brand = document.createElement('div');
+    brand.className = 'b';
+    brand.textContent = 'Snap Count';
+    wrapEl.appendChild(brand);
+
+    function mkRow() {
+      const r = document.createElement('div');
+      r.className = 'r';
+      const d = document.createElement('span');
+      d.className = 'd';
+      const t = document.createElement('span');
+      r.appendChild(d); r.appendChild(t);
+      wrapEl.appendChild(r);
+      return { row: r, txt: t };
+    }
+    const a = mkRow(); rowConn = a.row; txtConn = a.txt;
+    const b = mkRow(); rowRec = b.row; txtRec = b.txt;
+
+    sh.appendChild(style);
+    sh.appendChild(wrapEl);
+    parent.appendChild(hostEl);
+    render(lastState);
+    return hostEl;
+  }
+
+  // When Hudl (or the browser) puts something into fullscreen, only that
+  // element's subtree is painted — so the tag has to move inside it to stay
+  // visible. Not every player allows children (a bare <video> doesn't), hence
+  // the try/catch.
+  function reparentForFullscreen() {
+    if (!IS_TOP || !hostEl) return;
+    const fs = document.fullscreenElement || document.webkitFullscreenElement;
+    const target = fs || document.body || document.documentElement;
+    if (!target || hostEl.parentNode === target) return;
+    try { target.appendChild(hostEl); } catch (e) { /* can't host children — nothing to do */ }
+  }
+  document.addEventListener('fullscreenchange', reparentForFullscreen, true);
+  document.addEventListener('webkitfullscreenchange', reparentForFullscreen, true);
+
+  function flashOverlay() {
+    if (!wrapEl) return;
+    wrapEl.classList.add('flash');
+    if (flashTimer) clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { if (wrapEl) wrapEl.classList.remove('flash'); }, 450);
+  }
+
+  let lastState = null;
+  function render(state) {
+    if (!rowConn || !rowRec) return;
+    if (!state) {
+      rowConn.className = 'r';
+      txtConn.textContent = 'Not connected';
+      rowRec.className = 'r';
+      txtRec.textContent = 'Not recording';
+      return;
+    }
+    if (!state.syncEnabled) {
+      // Snap Count is open, but it's ignoring the remote — saying "Connected"
+      // here would promise something that won't happen.
+      rowConn.className = 'r warn';
+      txtConn.textContent = 'Hudl sync off';
+    } else {
+      rowConn.className = 'r on';
+      txtConn.textContent = 'Connected';
+    }
+    if (state.recording) {
+      rowRec.className = 'r rec';
+      txtRec.textContent = 'Recording';
+    } else {
+      rowRec.className = 'r';
+      txtRec.textContent = 'Not recording';
+    }
+  }
+
+  function setAppState(state) {
+    lastState = state || null;
+    render(lastState);
+  }
+
+  function pollAppState() {
+    if (!IS_TOP) return;
+    try {
+      chrome.runtime.sendMessage({ type: 'snapcount-get-app-state' }, (resp) => {
+        if (chrome.runtime.lastError || !resp) { setAppState(null); return; }
+        setAppState(resp.state);
+      });
+    } catch (e) {
+      setAppState(null); // extension reloaded out from under this page
+    }
+  }
+
+  if (IS_TOP) {
+    const start = () => { buildOverlay(); pollAppState(); };
+    if (document.body) start();
+    else document.addEventListener('DOMContentLoaded', start, { once: true });
+
+    // Hudl is a single-page app: navigating around can wipe nodes out of the
+    // DOM, so re-add the tag if it goes missing, and keep it inside whatever
+    // is currently fullscreen.
+    setInterval(() => { buildOverlay(); reparentForFullscreen(); }, 1000);
+    setInterval(pollAppState, POLL_MS);
+    // Coming back to this tab should show the truth immediately, not up to a
+    // poll-interval later.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pollAppState(); });
+  }
 })();

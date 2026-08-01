@@ -10,6 +10,33 @@
 // chrome.storage.session survives worker restarts for the life of the
 // browser session, so the status stays accurate.
 
+// Ask every open Snap Count tab what it's doing right now, and hand back the
+// first real answer. Returns null when no tab answers — meaning Snap Count
+// isn't open (or isn't reachable), which is exactly what the Hudl status tag
+// should show. Nothing is cached between calls on purpose: a cached copy is
+// what made the old popup status go stale after Chrome recycled this worker.
+// The url filter here needs no "tabs" permission — these patterns are
+// already declared in host_permissions.
+function askSnapCountTabs() {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (v) => { if (!settled) { settled = true; resolve(v); } };
+    setTimeout(() => finish(null), 1200);
+    chrome.tabs.query({ url: ['file:///*', 'http://localhost/*'] }, (tabs) => {
+      if (chrome.runtime.lastError || !tabs || !tabs.length) { finish(null); return; }
+      let pending = tabs.length;
+      for (const tab of tabs) {
+        chrome.tabs.sendMessage(tab.id, { type: 'snapcount-ping' })
+          .then((resp) => {
+            if (resp && resp.state) finish(resp.state);
+            if (--pending === 0) finish(null);
+          })
+          .catch(() => { if (--pending === 0) finish(null); });
+      }
+    });
+  });
+}
+
 function forwardToHudlTabs(msg) {
   chrome.tabs.query({ url: ['*://*.hudl.com/*'] }, (tabs) => {
     for (const tab of tabs) {
@@ -58,6 +85,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'snapcount-get-status') {
     chrome.storage.session.get('lastHudlSignalAt', (items) => {
       sendResponse({ lastHudlSignalAt: items.lastHudlSignalAt || 0 });
+    });
+    return true;
+  }
+
+  // The Hudl page's status tag asking what Snap Count is doing right now.
+  if (msg.type === 'snapcount-get-app-state') {
+    askSnapCountTabs().then((state) => {
+      try { sendResponse({ state }); } catch (e) { /* asker went away */ }
     });
     return true;
   }

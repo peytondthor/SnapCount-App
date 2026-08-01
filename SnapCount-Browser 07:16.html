@@ -1645,6 +1645,19 @@ function handleHudlNavSignal(){if(!hudlSyncEnabled())return;
   if(listening){stopMic();setTimeout(()=>{if(hudlSyncEnabled()&&!listening)startMic();},700);}
   else{startMic();}}
 window.addEventListener('message',e=>{const d=e&&e.data;if(d&&d.source==='snapcount-hudl-bridge'&&d.type==='navkey')handleHudlNavSignal(d.key);});
+/* ---- outgoing status: answer "what is Snap Count doing right now?" so the
+   browser extension can show a live status tag on the Hudl page itself —
+   readable even when Hudl is fullscreen and nothing on this page is visible.
+   Deliberately request/response with no timers and no cached copy: the answer
+   is read off the live values at the moment it's asked, so a throttled
+   background tab can never hand back a stale "still recording". ---- */
+function snapcountStatusSnapshot(){
+  let ready=false;try{const g=G();ready=!!(navScreen==='work'&&g&&g.uploaded&&g.plays.length);}catch(e){}
+  let sync=false;try{sync=hudlSyncEnabled();}catch(e){}
+  return {recording:(typeof listening!=='undefined'&&!!listening),syncEnabled:sync,ready:ready};}
+window.addEventListener('message',e=>{const d=e&&e.data;
+  if(!d||d.source!=='snapcount-bridge'||d.type!=='state-request')return;
+  try{window.postMessage({source:'snapcount-page',type:'state',reqId:d.reqId,state:snapcountStatusSnapshot()},'*');}catch(err){}});
 function toggleTheme(){const s=curSettings();s.theme=(s.theme==='day')?'chalk':'day';applySettings();scheduleSave();}
 function applyDefaultMode(){const s=curSettings();if(s.defaultMode==='off'){side='offense';active=lastSub.offense||'off_self';}else if(s.defaultMode==='def'){side='defense';active=lastSub.defense||'def_self';}}
 function buildSettingsMenu(){const menu=$('settingsMenu');if(!menu||!coaches[activeCoach])return;const s=curSettings();

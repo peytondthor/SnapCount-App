@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const http = require('http');
-const { loadPlaywright, check, failCount, launchExtension } = require('./helpers');
+const { loadPlaywright, check, failCount, launchExtension, serveApp, bootToSample, waitFor } = require('./helpers');
 
 (async () => {
   const { chromium } = loadPlaywright();
@@ -390,6 +390,122 @@ const { loadPlaywright, check, failCount, launchExtension } = require('./helpers
     check('closing the tab and clicking again opens a fresh one (no dead-end)', calibrateTabCount() === 1, calibrateTabCount());
 
     await ctx.close();
+  }
+
+  console.log('EXT 8 — always-visible status tag on the Hudl page (connected / recording)');
+  {
+    // Needs a hostname the extension actually targets, so /etc/hosts again.
+    const FAKE_HOST = 'sc-test-status.hudl.com';
+    const HUDL_PORT = 8795;
+    const APP_PORT = 8796;
+    const HOSTS_PATH = '/etc/hosts';
+
+    let originalHosts = null, canEditHosts = false;
+    try { originalHosts = fs.readFileSync(HOSTS_PATH, 'utf8'); fs.writeFileSync(HOSTS_PATH, originalHosts); canEditHosts = true; } catch (e) {}
+
+    if (!canEditHosts) {
+      console.log('  SKIPPED — no write access to /etc/hosts in this environment');
+    } else {
+      let hudlServer = null, appServer = null, ctx = null;
+      try {
+        fs.writeFileSync(HOSTS_PATH, originalHosts + `\n127.0.0.1 ${FAKE_HOST}\n`);
+        hudlServer = http.createServer((req, res) => {
+          const file = req.url === '/' || req.url === '/top.html' ? 'top.html' : 'frame.html';
+          res.setHeader('Content-Type', 'text/html');
+          res.end(fs.readFileSync(path.join(__dirname, 'fixtures', 'hudlframe', file)));
+        });
+        await new Promise((resolve) => hudlServer.listen(HUDL_PORT, '0.0.0.0', resolve));
+        appServer = await serveApp(APP_PORT); // the real Snap Count app
+
+        const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-ext-'));
+        ({ ctx } = await launchExtension(chromium, userDataDir));
+
+        const hudl = await ctx.newPage();
+        const hudlErrs = [];
+        hudl.on('pageerror', (e) => hudlErrs.push(String(e)));
+        await hudl.goto(`http://${FAKE_HOST}:${HUDL_PORT}/top.html`);
+        await hudl.waitForTimeout(700);
+
+        // Reads the two rows out of the tag's shadow DOM.
+        const readTag = () => hudl.evaluate(() => {
+          const host = document.getElementById('snapcount-hudl-status');
+          if (!host || !host.shadowRoot) return null;
+          const rows = [...host.shadowRoot.querySelectorAll('.r')];
+          return rows.map((r) => ({ text: r.textContent.trim(), cls: r.className }));
+        });
+
+        const initial = await readTag();
+        check('status tag is present on the Hudl page', !!initial && initial.length === 2, JSON.stringify(initial));
+        check('with no Snap Count open it reads "Not connected"', initial && initial[0].text === 'Not connected', initial && initial[0].text);
+        check('with no Snap Count open it reads "Not recording"', initial && initial[1].text === 'Not recording', initial && initial[1].text);
+
+        const blocksClicks = await hudl.evaluate(() => getComputedStyle(document.getElementById('snapcount-hudl-status')).pointerEvents);
+        check('tag cannot intercept clicks meant for Hudl', blocksClicks === 'none', blocksClicks);
+
+        const overlayCount = await hudl.evaluate(() => document.querySelectorAll('#snapcount-hudl-status').length);
+        check('exactly one tag is drawn even though the page has an iframe', overlayCount === 1, overlayCount);
+
+        // Open the real Snap Count app (content-bridge.js matches localhost)
+        // and turn Hudl sync on, the way a coach would in settings.
+        const app = await ctx.newPage();
+        const appErrs = [];
+        app.on('pageerror', (e) => appErrs.push(String(e)));
+        await bootToSample(app, `http://localhost:${APP_PORT}/`);
+        await app.evaluate(() => { curSettings().hudlSync = true; });
+
+        const connected = await waitFor(async () => {
+          const t = await readTag();
+          return t && t[0].text === 'Connected' ? t : null;
+        }, 12000);
+        check('opening Snap Count flips the tag to "Connected"', !!connected, connected && connected[0].text);
+        check('"Connected" row is styled as the good state', !!connected && /\bon\b/.test(connected[0].cls), connected && connected[0].cls);
+        check('recording row still reads "Not recording"', !!connected && connected[1].text === 'Not recording', connected && connected[1].text);
+
+        // Start recording in the app; the tag should follow within a poll.
+        await app.evaluate(() => { listening = true; });
+        const recording = await waitFor(async () => {
+          const t = await readTag();
+          return t && t[1].text === 'Recording' ? t : null;
+        }, 12000);
+        check('recording in Snap Count shows "Recording" on the Hudl page', !!recording, recording && recording[1].text);
+        check('"Recording" row is styled as the recording state', !!recording && /\brec\b/.test(recording[1].cls), recording && recording[1].cls);
+        check('connection row stays "Connected" while recording', !!recording && recording[0].text === 'Connected', recording && recording[0].text);
+
+        // Stop recording — must go back, not stick on "Recording".
+        await app.evaluate(() => { listening = false; });
+        const stopped = await waitFor(async () => {
+          const t = await readTag();
+          return t && t[1].text === 'Not recording' ? t : null;
+        }, 12000);
+        check('stopping goes back to "Not recording"', !!stopped, stopped && stopped[1].text);
+
+        // Sync switched off in Snap Count: saying "Connected" would promise
+        // something that won't happen, so it must say so plainly instead.
+        await app.evaluate(() => { curSettings().hudlSync = false; });
+        const syncOff = await waitFor(async () => {
+          const t = await readTag();
+          return t && /sync off/i.test(t[0].text) ? t : null;
+        }, 12000);
+        check('turning Hudl sync off is reported, not shown as "Connected"', !!syncOff, syncOff && syncOff[0].text);
+
+        // Closing Snap Count entirely must drop back to "Not connected".
+        await app.close();
+        const disconnected = await waitFor(async () => {
+          const t = await readTag();
+          return t && t[0].text === 'Not connected' ? t : null;
+        }, 15000);
+        check('closing Snap Count drops the tag to "Not connected"', !!disconnected, disconnected && disconnected[0].text);
+        check('recording also clears when Snap Count goes away', !!disconnected && disconnected[1].text === 'Not recording', disconnected && disconnected[1].text);
+
+        check('no page errors on the Hudl page', hudlErrs.length === 0, JSON.stringify(hudlErrs));
+        check('no page errors in Snap Count', appErrs.length === 0, JSON.stringify(appErrs));
+      } finally {
+        if (ctx) await ctx.close();
+        if (hudlServer) hudlServer.close();
+        if (appServer) appServer.close();
+        fs.writeFileSync(HOSTS_PATH, originalHosts);
+      }
+    }
   }
 
   process.exit(failCount() ? 1 : 0);
