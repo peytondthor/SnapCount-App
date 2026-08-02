@@ -13,7 +13,8 @@ const fs = require('fs');
 const path = require('path');
 const { check, failCount } = require('./helpers');
 
-const MIGRATION = path.join(__dirname, '..', 'supabase', 'migrations', '0001_accounts_and_isolation.sql');
+const MIGRATIONS = ['0001_accounts_and_isolation.sql', '0002_billing.sql']
+  .map((f) => path.join(__dirname, '..', 'supabase', 'migrations', f));
 
 function loadPGlite() {
   const candidates = [
@@ -48,9 +49,9 @@ const COACH_C = '33333333-3333-3333-3333-333333333333';
     create role anon nologin;
     create role authenticated nologin;
   `);
-  await db.exec(fs.readFileSync(MIGRATION, 'utf8'));
-  console.log('DB 0 — migration applies cleanly to a real Postgres');
-  check('schema and policies install without error', true);
+  for (const m of MIGRATIONS) await db.exec(fs.readFileSync(m, 'utf8'));
+  console.log('DB 0 — migrations apply cleanly to a real Postgres');
+  check('schema, policies and billing tables install without error', true);
 
   // Seed as the table owner (RLS is not applied to the owner), the same way
   // the service role seeds data in production.
@@ -195,6 +196,47 @@ const COACH_C = '33333333-3333-3333-3333-333333333333';
     await db.exec(`update public.orgs set seats=3 where id='${program}'`);
     const ok = await as(COACH_A, `insert into public.memberships(org_id,user_id,role) values ('${program}','${COACH_B}','coach') returning user_id`);
     check('raising the seat count lets another coach in', ok.rows.length === 1);
+  }
+
+  console.log('DB 7 — signing up creates an unpaid organization, and nothing more');
+  {
+    const NEW_COACH = '44444444-4444-4444-4444-444444444444';
+    const created = await as(NEW_COACH, `select public.create_org_for_current_user('Westside HS','program') as id`);
+    const newOrg = created.rows[0].id;
+    check('a new coach can create their own organization', !!newOrg);
+
+    const row = await db.query(`select name, kind, subscription_status as s, seats from public.orgs where id='${newOrg}'`);
+    check('it is named as asked', row.rows[0].name === 'Westside HS', row.rows[0].name);
+    check('of the requested type', row.rows[0].kind === 'program', row.rows[0].kind);
+    // The whole point: signup must never be able to hand out access.
+    check('and starts UNPAID regardless of what the caller wanted',
+      row.rows[0].s === 'none', row.rows[0].s);
+    check('with a single seat until billing says otherwise', row.rows[0].seats === 1, row.rows[0].seats);
+
+    const mem = await db.query(`select role from public.memberships where org_id='${newOrg}' and user_id='${NEW_COACH}'`);
+    check('the creator is made owner of it', mem.rows[0] && mem.rows[0].role === 'owner');
+
+    // Being unpaid, they can see it but not put film in it yet.
+    const canRead = await as(NEW_COACH, `select count(*)::int as n from public.orgs where id='${newOrg}'`);
+    check('they can see their new organization', canRead.rows[0].n === 1);
+    const writeErr = await expectDenied(NEW_COACH, `insert into public.season_data(org_id,owner_id,label) values ('${newOrg}','${NEW_COACH}','x')`);
+    check('but cannot start tagging until they subscribe', !!writeErr, writeErr && writeErr.split('\n')[0]);
+
+    // Signed-out callers get nothing.
+    const anonErr = await expectDenied('', `select public.create_org_for_current_user('Sneaky','solo')`);
+    check('a signed-out caller cannot create an organization', !!anonErr, anonErr && anonErr.split('\n')[0]);
+
+    // A bogus organization type is refused rather than silently accepted.
+    const kindErr = await expectDenied(NEW_COACH, `select public.create_org_for_current_user('X','enterprise')`);
+    check('an unknown organization type is refused', !!kindErr, kindErr && kindErr.split('\n')[0]);
+  }
+
+  console.log('DB 8 — billing tables are unreachable from the browser');
+  {
+    const err = await expectDenied(COACH_A, `select * from public.processed_stripe_events`);
+    check('a coach cannot read Stripe event history', !!err, err && err.split('\n')[0]);
+    const insErr = await expectDenied(COACH_A, `insert into public.processed_stripe_events(event_id,event_type) values ('evt_fake','x')`);
+    check('nor forge one to block a real event', !!insErr, insErr && insErr.split('\n')[0]);
   }
 
   process.exit(failCount() ? 1 : 0);

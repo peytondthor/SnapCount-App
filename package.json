@@ -8,6 +8,7 @@
     "build:extension-app": "node tools/build-extension-app.js"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.4"
+    "@electric-sql/pglite": "^0.5.4",
+    "stripe": "^22.4.0"
   }
 }

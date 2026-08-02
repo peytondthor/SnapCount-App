@@ -6,7 +6,7 @@ const fs = require('fs');
 
 const root = path.join(__dirname, '..');
 const jsFiles = [];
-for (const dir of ['tests', 'extension', 'desktop']) {
+for (const dir of ['tests', 'extension', 'desktop', 'tools', 'server/billing']) {
   const d = path.join(root, dir);
   if (!fs.existsSync(d)) continue;
   for (const f of fs.readdirSync(d)) if (f.endsWith('.js')) jsFiles.push(path.join(d, f));
@@ -23,9 +23,9 @@ if (bad) process.exit(1);
 let failed = 0;
 // Runs against a real Postgres in-process (PGlite); skips itself with a note
 // if the dependency isn't installed.
-console.log('\n== test-db.js ==');
-{
-  const r = spawnSync(process.execPath, [path.join(__dirname, 'test-db.js')], { stdio: 'inherit', timeout: 240000 });
+for (const suite of ['test-db.js', 'test-billing.js']) {
+  console.log('\n== ' + suite + ' ==');
+  const r = spawnSync(process.execPath, [path.join(__dirname, suite)], { stdio: 'inherit', timeout: 240000 });
   if (r.status !== 0) failed++;
 }
 
