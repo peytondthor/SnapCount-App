@@ -23,7 +23,7 @@ if (bad) process.exit(1);
 let failed = 0;
 // Runs against a real Postgres in-process (PGlite); skips itself with a note
 // if the dependency isn't installed.
-for (const suite of ['test-db.js', 'test-billing.js']) {
+for (const suite of ['test-db.js', 'test-billing.js', 'test-auth.js']) {
   console.log('\n== ' + suite + ' ==');
   const r = spawnSync(process.execPath, [path.join(__dirname, suite)], { stdio: 'inherit', timeout: 240000 });
   if (r.status !== 0) failed++;

@@ -238,6 +238,7 @@ function subEvent({ id, type, status, orgId = ORG, created, seats = 1, subId = '
         create or replace function auth.uid() returns uuid
           language sql stable as $$ select nullif(current_setting('test.uid', true),'')::uuid $$;
         create role anon nologin; create role authenticated nologin;
+        grant usage on schema auth to anon, authenticated;
       `);
       for (const f of ['0001_accounts_and_isolation.sql', '0002_billing.sql']) {
         await db.exec(fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', f), 'utf8'));

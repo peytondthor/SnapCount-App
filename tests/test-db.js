@@ -48,6 +48,8 @@ const COACH_C = '33333333-3333-3333-3333-333333333333';
       language sql stable as $$ select nullif(current_setting('test.uid', true),'')::uuid $$;
     create role anon nologin;
     create role authenticated nologin;
+    -- Supabase grants this by default; policies and functions call auth.uid().
+    grant usage on schema auth to anon, authenticated;
   `);
   for (const m of MIGRATIONS) await db.exec(fs.readFileSync(m, 'utf8'));
   console.log('DB 0 — migrations apply cleanly to a real Postgres');

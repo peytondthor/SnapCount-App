@@ -812,6 +812,24 @@
   /* ===== v22: live team sync — remote-change pulse ===== */
   td.cellsync{animation:cellsync 1.4s ease}
   @keyframes cellsync{0%{background:rgba(242,181,0,.4)}100%{background:transparent}}
+
+  .authcard{max-width:420px;text-align:left}
+  .authtag{color:var(--muted);font-size:14px;margin:6px 0 22px;text-align:center}
+  .authfields{display:flex;flex-direction:column;gap:4px}
+  .authlab{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin-top:12px}
+  .authinput{background:var(--panel2,#1B2421);color:var(--chalk,#EAEFEA);border:1px solid var(--line2,#324039);
+    border-radius:9px;padding:11px 12px;font:inherit;font-size:15px;width:100%}
+  .authinput:focus{outline:2px solid var(--accent,#F2B500);outline-offset:1px}
+  .authmsg{margin-top:16px;font-size:13.5px;line-height:1.5;color:var(--warn,#F2A341);
+    border:1px solid var(--warn,#F2A341);border-radius:9px;padding:10px 12px}
+  .authmsg.good{color:var(--go,#4FB477);border-color:var(--go,#4FB477)}
+  #authGo{margin-top:20px;width:100%}
+  #authGo[disabled]{opacity:.6;cursor:default}
+  .authalt{display:flex;justify-content:space-between;gap:12px;margin-top:14px}
+  .authlink{background:none;border:0;color:var(--muted,#8A9590);font:inherit;font-size:13px;cursor:pointer;padding:4px}
+  .authlink:hover{color:var(--accent,#F2B500)}
+  .subbanner{display:none;background:rgba(242,163,65,.12);border:1px solid var(--warn,#F2A341);
+    color:#E8CFA6;border-radius:10px;padding:10px 13px;margin:10px 0 0;font-size:13px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -1012,6 +1030,34 @@
   <input type="file" id="vocabFile" accept=".json" style="display:none" />
   <input type="file" id="projFile" accept=".json" style="display:none" />
   <input type="file" id="coachFile" accept=".json" style="display:none" />
+  <div id="authScreen" class="welcome" style="display:none">
+    <div class="wcard authcard">
+      <div class="wlogo">SC</div>
+      <div class="wname">Snap Count</div>
+      <div class="authtag" id="authTag">Sign in to pick up where you left off.</div>
+      <div class="authfields">
+        <label class="authlab" for="authEmail">Email</label>
+        <input id="authEmail" class="authinput" type="email" autocomplete="email" />
+        <label class="authlab" for="authPass">Password</label>
+        <input id="authPass" class="authinput" type="password" autocomplete="current-password" />
+        <div id="authNewFields" style="display:none">
+          <label class="authlab" for="authTeam">Team name</label>
+          <input id="authTeam" class="authinput" type="text" placeholder="e.g. Northside High" />
+          <label class="authlab" for="authKind">Who's using it</label>
+          <select id="authKind" class="authinput">
+            <option value="solo">Just me</option>
+            <option value="program">My whole coaching staff</option>
+          </select>
+        </div>
+      </div>
+      <div id="authMsg" class="authmsg" style="display:none"></div>
+      <button id="authGo" class="wbtn">Sign in</button>
+      <div class="authalt">
+        <button id="authSwitch" class="authlink" type="button">Create an account</button>
+        <button id="authForgot" class="authlink" type="button">Forgot password</button>
+      </div>
+    </div>
+  </div>
   <div id="welcome" class="welcome" style="display:none">
     <div class="wcard">
       <div class="wlogo">SC</div>

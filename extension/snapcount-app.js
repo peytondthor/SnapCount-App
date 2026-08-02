@@ -549,7 +549,17 @@ function idbSet(k,v){return idbReady().then(db=>{if(!db)return false;return new 
 function setSaveStatus(t){const el=$('saveStatus');if(el)el.textContent=t;}
 function serialize(){syncCoach();const cc=JSON.parse(JSON.stringify(coaches));Object.keys(cc).forEach(id=>{const PP=cc[id].P||{};Object.keys(PP).forEach(cat=>{(PP[cat].games||[]).forEach(g=>{if(g.film&&g.film.type==='local')g.film=null;});});});return JSON.stringify({v:2,activeCoach,coaches:cc});}
 function applyState(o){if(!o)return;if(o.coaches&&Object.keys(o.coaches).length){coaches=o.coaches;Object.keys(coaches).forEach(id=>{const c=coaches[id];if(!c.P)c.P=freshP();if(!c.side)c.side='offense';if(!c.active)c.active='off_self';if(!c.lastSub)c.lastSub={offense:'off_self',defense:'def_self'};if(!c.name)c.name='Coach';if(typeof c.tutorialSeen==='undefined')c.tutorialSeen=false;if(!c.settings)c.settings=defaultSettings();else{const d=defaultSettings();for(const k in d)if(typeof c.settings[k]==='undefined')c.settings[k]=d[k];}});activeCoach=(o.activeCoach&&coaches[o.activeCoach])?o.activeCoach:Object.keys(coaches)[0];loadCoach(activeCoach);}else if(o.P){const id=newCoach('Coach 1');const c=coaches[id];c.P=o.P;c.side=o.side||'offense';c.active=o.active||'off_self';c.lastSub=o.lastSub||{offense:'off_self',defense:'def_self'};coaches={};coaches[id]=c;activeCoach=id;loadCoach(id);}}
-async function doSave(){const data=serialize();try{if(DESKTOP)await window.snapcount.save(data);else{await idbSet(LSKEY,data);try{localStorage.setItem(LSKEY,data);}catch(e){}if(fsHandle){try{const wr=await fsHandle.createWritable();await wr.write(data);await wr.close();}catch(e){}}}setSaveStatus(DESKTOP?'Saved to disk \u2713':'Saved \u2713');if(typeof syncOnSave==='function')syncOnSave();if(changedSinceBackup&&(forceBackup||Date.now()-lastBackupAt>BACKUP_INTERVAL)){changedSinceBackup=false;forceBackup=false;makeBackup();}}catch(e){setSaveStatus('Save error');}}
+async function doSave(){const data=serialize();
+  if(acctOn()&&acctSignedIn()){
+    /* Always keep a local copy too, so a server problem can never mean the
+       coach loses the session they just tagged. */
+    try{await idbSet(LSKEY,data);}catch(e){}
+    const r=await acctSave(data);
+    setSaveStatus(r.ok?'Saved \u2713':r.message);
+    if(r.ok&&typeof syncOnSave==='function')syncOnSave();
+    return;
+  }
+  try{if(DESKTOP)await window.snapcount.save(data);else{await idbSet(LSKEY,data);try{localStorage.setItem(LSKEY,data);}catch(e){}if(fsHandle){try{const wr=await fsHandle.createWritable();await wr.write(data);await wr.close();}catch(e){}}}setSaveStatus(DESKTOP?'Saved to disk \u2713':'Saved \u2713');if(typeof syncOnSave==='function')syncOnSave();if(changedSinceBackup&&(forceBackup||Date.now()-lastBackupAt>BACKUP_INTERVAL)){changedSinceBackup=false;forceBackup=false;makeBackup();}}catch(e){setSaveStatus('Save error');}}
 function scheduleSave(){changedSinceBackup=true;setSaveStatus('Saving\u2026');clearTimeout(saveTimer);saveTimer=setTimeout(doSave,600);}
 let lastBackupAt=0,changedSinceBackup=false,forceBackup=false;const BACKUP_INTERVAL=5*60*1000,RINGN=12,RINGKEY='snapcount_backups_v1';
 async function makeBackup(){const data=serialize();try{
@@ -568,7 +578,109 @@ async function showBackups(){const panel=$('backupPanel');if(panel.style.display
     row.appendChild(lab);row.appendChild(btn);panel.appendChild(row);});
   panel.style.display='block';}
 
-let freshStart=false;async function bootLoad(){try{let raw=null;if(DESKTOP)raw=await window.snapcount.load();else{raw=await idbGet(LSKEY);if(!raw){try{raw=localStorage.getItem(LSKEY);}catch(e){}if(raw)idbSet(LSKEY,raw);}}if(raw)applyState(JSON.parse(raw));else freshStart=true;}catch(e){}}
+/* ===== accounts (hosted service only) =====================================
+   Everything here stays completely dormant unless the app has been given a
+   server to talk to. With no configuration — a downloaded copy, the browser
+   extension, the desktop app — none of this runs and the app behaves exactly
+   as it always has, saving locally. That is deliberate: adding accounts must
+   not change anything for someone who is just using the tool.
+
+   There is no SDK. The app is one file that also has to run as a browser
+   extension page, where loading an outside script is forbidden, so this talks
+   to the service over plain fetch — the same approach already used for team
+   sync. */
+const ACCT=(function(){try{const c=window.SNAPCOUNT_CONFIG;
+  return (c&&c.url&&c.anonKey)?{url:String(c.url).replace(/\/+$/,''),key:c.anonKey}:null;}catch(e){return null;}})();
+const SESSKEY='snapcount_session_v1';
+let acctSession=null,acctOrg=null,acctBusy=false;
+function acctOn(){return !!ACCT;}
+function acctSignedIn(){return !!(acctSession&&acctSession.access_token);}
+function acctCanWrite(){return !acctOn()||!!(acctOrg&&acctOrg.canWrite);}
+function loadStoredSession(){try{const raw=localStorage.getItem(SESSKEY);acctSession=raw?JSON.parse(raw):null;}catch(e){acctSession=null;}}
+function storeSession(s){acctSession=s;try{if(s)localStorage.setItem(SESSKEY,JSON.stringify(s));else localStorage.removeItem(SESSKEY);}catch(e){}}
+
+/* Turns whatever went wrong into something a coach can act on. Server wording
+   ("invalid_grant", "JWT expired") is never shown. */
+function acctMessage(status,body){
+  const raw=String((body&&(body.msg||body.message||body.error_description||body.error))||'');
+  if(status===0)return 'Can’t reach Snap Count right now. Check your internet and try again.';
+  if(/already registered/i.test(raw))return 'There’s already an account with that email. Try signing in instead.';
+  if(/invalid login|invalid_grant/i.test(raw))return 'That email and password don’t match. Check them and try again.';
+  if(/at least/i.test(raw))return 'Please choose a password with at least 8 characters.';
+  if(/not allowed for this subscription|row-level security/i.test(raw))return 'Your subscription needs attention, so new changes aren’t being saved. Your existing work is safe.';
+  if(status===401||/jwt|token/i.test(raw))return 'You’ve been signed out. Please sign in again.';
+  return 'Something went wrong. Please try again.';
+}
+
+async function acctFetch(path,opts){
+  const o=opts||{};const headers={'Content-Type':'application/json',apikey:ACCT.key};
+  if(o.auth!==false&&acctSession&&acctSession.access_token)headers.Authorization='Bearer '+acctSession.access_token;
+  let res;
+  try{res=await fetch(ACCT.url+path,{method:o.method||'POST',headers,body:o.body?JSON.stringify(o.body):undefined});}
+  catch(e){return {ok:false,status:0,body:null};}
+  let body=null;try{body=await res.json();}catch(e){}
+  return {ok:res.ok,status:res.status,body};
+}
+
+/* One retry after refreshing the session, so a coach mid-session is never
+   dumped back to the sign-in screen just because a token aged out. */
+async function acctRpc(fn,args){
+  let r=await acctFetch('/rest/v1/rpc/'+fn,{body:args||{}});
+  if(r.status===401&&acctSession&&acctSession.refresh_token){
+    const ref=await acctFetch('/auth/v1/token?grant_type=refresh_token',{auth:false,body:{refresh_token:acctSession.refresh_token}});
+    if(ref.ok&&ref.body&&ref.body.access_token){storeSession(ref.body);r=await acctFetch('/rest/v1/rpc/'+fn,{body:args||{}});}
+  }
+  return r;
+}
+
+async function acctSignUp(email,password,teamName,kind){
+  const r=await acctFetch('/auth/v1/signup',{auth:false,body:{email,password}});
+  if(!r.ok)return {ok:false,message:acctMessage(r.status,r.body)};
+  storeSession(r.body);
+  const org=await acctRpc('create_org_for_current_user',{p_name:teamName||'My Team',p_kind:kind||'solo'});
+  if(!org.ok){storeSession(null);return {ok:false,message:acctMessage(org.status,org.body)};}
+  return {ok:true};
+}
+async function acctSignIn(email,password){
+  const r=await acctFetch('/auth/v1/token?grant_type=password',{auth:false,body:{email,password}});
+  if(!r.ok)return {ok:false,message:acctMessage(r.status,r.body)};
+  storeSession(r.body);return {ok:true};
+}
+async function acctSignOut(){
+  try{await acctFetch('/auth/v1/logout',{});}catch(e){}
+  storeSession(null);acctOrg=null;
+  try{localStorage.removeItem(LSKEY);}catch(e){}
+  location.reload();
+}
+async function acctResetPassword(email){
+  await acctFetch('/auth/v1/recover',{auth:false,body:{email}});
+  /* Always the same answer, so this can't be used to discover who has an
+     account. */
+  return {ok:true,message:'If there’s an account for that email, a reset link is on its way.'};
+}
+
+async function acctLoad(){
+  const r=await acctRpc('sc_load');
+  if(!r.ok)return {ok:false,message:acctMessage(r.status,r.body),status:r.status};
+  const v=r.body||{};acctOrg=v.org||null;
+  return {ok:true,data:v.data||null};
+}
+async function acctSave(data){
+  const r=await acctRpc('sc_save',{p_data:JSON.parse(data)});
+  if(!r.ok)return {ok:false,message:acctMessage(r.status,r.body)};
+  return {ok:true};
+}
+
+let freshStart=false;async function bootLoad(){
+  if(acctOn()&&acctSignedIn()){
+    const r=await acctLoad();
+    if(r.ok){if(r.data)applyState(typeof r.data==='string'?JSON.parse(r.data):r.data);else freshStart=true;return;}
+    if(r.status===401){storeSession(null);return;}
+    /* Reachable but unhappy: fall through to the local copy rather than
+       showing an empty app, and say so instead of pretending. */
+    setSaveStatus(r.message);
+  }
+  try{let raw=null;if(DESKTOP)raw=await window.snapcount.load();else{raw=await idbGet(LSKEY);if(!raw){try{raw=localStorage.getItem(LSKEY);}catch(e){}if(raw)idbSet(LSKEY,raw);}}if(raw)applyState(JSON.parse(raw));else freshStart=true;}catch(e){}}
 async function saveToFile(){const data=serialize();if(window.showSaveFilePicker){try{fsHandle=await window.showSaveFilePicker({suggestedName:'snapcount-season.json',types:[{description:'SnapCount',accept:{'application/json':['.json']}}]});const wr=await fsHandle.createWritable();await wr.write(data);await wr.close();flash('Saved to file');setSaveStatus('Saved to file \u2713');return;}catch(e){if(e&&e.name==='AbortError')return;}}const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='snapcount-season.json';a.click();URL.revokeObjectURL(url);flash('Downloaded project file');}
 async function loadFromFile(){if(window.showOpenFilePicker){try{const h=(await window.showOpenFilePicker({types:[{description:'SnapCount',accept:{'application/json':['.json']}}]}))[0];const f=await h.getFile();applyState(JSON.parse(await f.text()));fsHandle=h;refreshAll();flash('Project loaded');return;}catch(e){if(e&&e.name==='AbortError')return;}}$('projFile').click();}
 $('projFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{applyState(JSON.parse(r.result));refreshAll();flash('Project loaded');}catch(err){flash('Could not read project file');}};r.readAsText(f);e.target.value='';};
@@ -1219,5 +1331,89 @@ function renderSyncPanel(){const p=$('syncPanel');if(!p)return;const c=syncCfg;
 function showSyncPanel(){const p=$('syncPanel');if(!p)return;if(p.style.display==='block'){p.style.display='none';return;}renderSyncPanel();p.style.display='block';}
 const _bsync=$('btnSync');if(_bsync)_bsync.onclick=showSyncPanel;
 
-bootLoad().then(()=>{applyDefaultMode();applySettings();navScreen='home';applyAccent('offense');renderScreen();try{history.replaceState({nav:'home'},'');}catch(e){}setSaveStatus(DESKTOP?'Auto-saving to disk':'Auto-saving in this browser');loadSyncCfg();if(syncOn()){ensureUids();buildShadow();_lastStructHash=structHash();cloudConnect();}if(freshStart)showWelcome();});
+/* ---- sign-in screen ---- */
+let authMode='in';
+function authShow(msg,good){const m=$('authMsg');if(!m)return;
+  if(!msg){m.style.display='none';m.textContent='';return;}
+  m.textContent=msg;m.className='authmsg'+(good?' good':'');m.style.display='block';}
+function authRender(){
+  const isNew=authMode==='new';
+  $('authTag').textContent=isNew?'Create your account to get started.':'Sign in to pick up where you left off.';
+  $('authNewFields').style.display=isNew?'block':'none';
+  $('authGo').textContent=isNew?'Create account':'Sign in';
+  $('authSwitch').textContent=isNew?'I already have an account':'Create an account';
+  $('authPass').setAttribute('autocomplete',isNew?'new-password':'current-password');
+  authShow('');}
+function showAuthScreen(){const el=$('authScreen');if(el){el.style.display='flex';authRender();}}
+function hideAuthScreen(){const el=$('authScreen');if(el)el.style.display='none';}
+
+async function authSubmit(){
+  if(acctBusy)return;
+  const email=($('authEmail').value||'').trim();
+  const pass=$('authPass').value||'';
+  if(!email||!pass){authShow('Please fill in your email and password.');return;}
+  acctBusy=true;$('authGo').disabled=true;authShow('');
+  const prev=$('authGo').textContent;$('authGo').textContent='Just a moment…';
+  try{
+    const r=authMode==='new'
+      ? await acctSignUp(email,pass,($('authTeam').value||'').trim(),$('authKind').value)
+      : await acctSignIn(email,pass);
+    if(!r.ok){authShow(r.message);return;}
+    hideAuthScreen();
+    await startApp();
+  }finally{acctBusy=false;$('authGo').disabled=false;$('authGo').textContent=prev;}
+}
+
+/* Wired defensively: these controls only exist in the hosted build, and the
+   same file also runs with no account layer at all. */
+(function(){
+  const go=$('authGo');if(!go)return;
+  go.onclick=authSubmit;
+  const submitOnEnter=e=>{if(e.key==='Enter'){e.preventDefault();authSubmit();}};
+  $('authEmail').addEventListener('keydown',submitOnEnter);
+  $('authPass').addEventListener('keydown',submitOnEnter);
+  $('authSwitch').onclick=()=>{authMode=(authMode==='new')?'in':'new';authRender();};
+  $('authForgot').onclick=async()=>{
+    const email=($('authEmail').value||'').trim();
+    if(!email){authShow('Enter your email above first, then tap Forgot password.');return;}
+    const r=await acctResetPassword(email);authShow(r.message,true);};
+})();
+
+/* A lapsed subscription is stated plainly and permanently, rather than only
+   appearing at the moment a save fails. Reading and exporting still work. */
+function updateSubBanner(){
+  let b=$('subBanner');
+  if(!acctOn()||!acctSignedIn()||acctCanWrite()){if(b)b.style.display='none';return;}
+  if(!b){const bar=document.querySelector('.databar');if(!bar)return;
+    b=document.createElement('div');b.id='subBanner';b.className='subbanner';
+    bar.parentNode.insertBefore(b,bar.nextSibling);}
+  const st=acctOrg&&acctOrg.status;
+  b.textContent=(st==='past_due')
+    ? 'There’s a problem with your payment, so new changes aren’t being saved. Everything you’ve already tagged is safe and can still be exported.'
+    : 'Your subscription has ended, so new changes aren’t being saved. Everything you’ve already tagged is safe and can still be exported.';
+  b.style.display='block';}
+
+/* The original boot sequence, unchanged, now reachable either straight away
+   (no account layer) or after signing in. */
+async function startApp(){
+  await bootLoad();
+  applyDefaultMode();applySettings();navScreen='home';applyAccent('offense');renderScreen();
+  try{history.replaceState({nav:'home'},'');}catch(e){}
+  setSaveStatus(acctOn()?'Saved to your account':(DESKTOP?'Auto-saving to disk':'Auto-saving in this browser'));
+  updateSubBanner();
+  loadSyncCfg();
+  if(syncOn()){ensureUids();buildShadow();_lastStructHash=structHash();cloudConnect();}
+  if(freshStart)showWelcome();
+}
+
+/* With no service configured this is the same start it has always been. */
+if(!acctOn()){startApp();}
+else{
+  loadStoredSession();
+  if(acctSignedIn()){
+    /* Returning coach: no sign-in screen, straight back to work. If the saved
+       session turns out to be stale, acctLoad clears it and we ask again. */
+    startApp().then(()=>{if(!acctSignedIn()){hideAuthScreen();showAuthScreen();}});
+  }else{showAuthScreen();}
+}
 
