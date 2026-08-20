@@ -511,13 +511,30 @@ function micAvailable(){return !!(SR||CapSR);}
 let finishTimer=null;
 function finishVoice(){if(parsing){setTimeout(finishVoice,500);return;}const t=voiceBuf.trim();if(!t)return;voiceBuf='';const _lv=activeLiveEl();if(_lv)_lv.textContent='';activeUtterEl().value=t;logCurrent();}
 if(SR){recog=new SR();recog.lang='en-US';recog.interimResults=true;recog.continuous=false;recog.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;voiceBuf=t.trim();_lastVoiceAt=Date.now();const _lv=activeLiveEl();if(_lv)_lv.textContent=voiceBuf;};
-  recog.onend=()=>{if(listening){listening=false;setMic(false);}if(finishTimer){clearTimeout(finishTimer);finishTimer=null;}finishVoice();};
-  recog.onerror=ev=>{listening=false;setMic(false);if(ev.error==='not-allowed'||ev.error==='service-not-allowed')setStatus('Mic blocked here. Use OS dictation \u2014 click the box, then <b>Win + H</b> / <b>double-tap Fn</b>.',true);};}
+  recog.onstart=()=>{clearMicWait();setMic(true);};
+  recog.onend=()=>{clearMicWait();setMic(false);if(finishTimer){clearTimeout(finishTimer);finishTimer=null;}finishVoice();};
+  recog.onerror=ev=>{clearMicWait();setMic(false);
+    if(ev.error==='not-allowed'||ev.error==='service-not-allowed')
+      setStatus('Snap Count needs your microphone. Click the microphone icon in your browser\u2019s address bar and choose <b>Allow</b>, then try again.',true);};}
 function setMic(on){listening=on;
   /* The idle countdown lives exactly as long as the mic does. */
   if(on){_idlePaused=false;armIdleTimer();}else{clearIdleTimer();}
   $('talk').classList.toggle('live',on);$('talk').classList.toggle('novoice',!on&&!micAvailable());$('talktext').textContent=on?'Listening\u2026 tap to stop':(micAvailable()?'Start talking':'Tap here to type instead');const sr=$('swRec');if(sr){sr.classList.toggle('live',on);sr.classList.toggle('novoice',!on&&!micAvailable());const l=sr.querySelector('.swreclbl');if(l)l.textContent=on?'Listening\u2026':(micAvailable()?'Talk':'Type instead');}}
 if(!micAvailable())setMic(false);
+/* Chrome does not hand over the microphone the instant it is asked for: on the
+   first use it shows a permission prompt and waits for the coach. Until this
+   was added, the app flipped straight to "Listening..." while that prompt was
+   still sitting there unanswered — so a coach would call a whole play into a
+   microphone that was never running, and (once auto-pause existed) watch it
+   "pause" a recording that had never started. Nothing is claimed now until the
+   browser confirms the microphone is actually live. */
+let micStarting=false,_micWaitTimer=null;
+function micActive(){return listening||micStarting;}
+function setMicLabel(main,swipe){
+  const t=$('talktext');if(t)t.textContent=main;
+  const sr=$('swRec');if(sr){const l=sr.querySelector('.swreclbl');if(l)l.textContent=swipe;}}
+function clearMicWait(){micStarting=false;if(_micWaitTimer){clearTimeout(_micWaitTimer);_micWaitTimer=null;}}
+
 function _capBegin(){try{CapSR.removeAllListeners&&CapSR.removeAllListeners();}catch(e){}
   try{CapSR.addListener('partialResults',d=>{const t=(d&&d.matches&&d.matches[0])||'';if(t){voiceBuf=t;_lastVoiceAt=Date.now();const _lv=activeLiveEl();if(_lv)_lv.textContent=t;}});}catch(e){}
   CapSR.start({language:'en-US',maxResults:1,partialResults:true,popup:false}).then(r=>{const t=(r&&r.matches&&r.matches[0])||'';if(t)voiceBuf=t;if(listening)setMic(false);if(finishTimer){clearTimeout(finishTimer);finishTimer=null;}finishVoice();}).catch(()=>{setMic(false);});}
@@ -526,12 +543,20 @@ function startMic(){
     if(CapSR.requestPermissions)CapSR.requestPermissions().then(_capBegin).catch(()=>{setMic(false);setStatus('Snap Count needs microphone &amp; speech permission \u2014 allow it in Settings.',true);});
     else _capBegin();
     return;}
-  if(!recog){setStatus('No on-page mic here. Use OS dictation: click the box, then <b>Win + H</b> / <b>double-tap Fn</b>.',true);activeUtterEl().focus();return;}try{clearVoiceUI();activeUtterEl().value='';recog.start();setMic(true);}catch(e){}}
-function stopMic(){if(CapSR){setMic(false);try{CapSR.stop();}catch(e){}if(finishTimer)clearTimeout(finishTimer);finishTimer=setTimeout(()=>{finishTimer=null;finishVoice();},450);return;}if(recog){try{recog.stop();}catch(e){}}setMic(false);if(finishTimer)clearTimeout(finishTimer);finishTimer=setTimeout(()=>{finishTimer=null;finishVoice();},450);}
-$('talk').onclick=()=>{noteActivity(false);listening?stopMic():startMic();};
+  if(!recog){setStatus('No on-page mic here. Use OS dictation: click the box, then <b>Win + H</b> / <b>double-tap Fn</b>.',true);activeUtterEl().focus();return;}
+  if(micActive())return; /* already running, or already waiting on the prompt */
+  try{clearVoiceUI();activeUtterEl().value='';
+    micStarting=true;setMicLabel('Getting the microphone\u2026','Getting mic\u2026');
+    /* If the browser is still waiting on the coach, say what to click. */
+    if(_micWaitTimer)clearTimeout(_micWaitTimer);
+    _micWaitTimer=setTimeout(()=>{if(micStarting)setMicLabel('Click \u201cAllow\u201d at the top of your browser','Allow the mic');},1200);
+    recog.start();
+  }catch(e){clearMicWait();setMic(false);}}
+function stopMic(){clearMicWait();if(CapSR){setMic(false);try{CapSR.stop();}catch(e){}if(finishTimer)clearTimeout(finishTimer);finishTimer=setTimeout(()=>{finishTimer=null;finishVoice();},450);return;}if(recog){try{recog.stop();}catch(e){}}setMic(false);if(finishTimer)clearTimeout(finishTimer);finishTimer=setTimeout(()=>{finishTimer=null;finishVoice();},450);}
+$('talk').onclick=()=>{noteActivity(false);micActive()?stopMic():startMic();};
 $('logbtn').onclick=()=>{noteActivity();logCurrent();};$('hudlHelpOpen').onclick=e=>{e.preventDefault();$('hudlHelp').style.display='block';};$('hudlHelpClose').onclick=()=>{$('hudlHelp').style.display='none';};const _swp=$('statsWrap');if(_swp)_swp.addEventListener('toggle',()=>{if(_swp.open)renderQuickStats();});
 $('utter').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();noteActivity();logCurrent();}});
-document.addEventListener('keydown',e=>{const a=document.activeElement;if(!G()||!G().uploaded)return;const typing=a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA');if(e.code==='Space'&&!typing){e.preventDefault();noteActivity(false);listening?stopMic():startMic();}else if(e.key==='ArrowDown'&&!typing){e.preventDefault();noteActivity();$('next').click();}else if(e.key==='ArrowUp'&&!typing){e.preventDefault();noteActivity();$('prev').click();}});
+document.addEventListener('keydown',e=>{const a=document.activeElement;if(!G()||!G().uploaded)return;const typing=a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA');if(e.code==='Space'&&!typing){e.preventDefault();noteActivity(false);micActive()?stopMic():startMic();}else if(e.key==='ArrowDown'&&!typing){e.preventDefault();noteActivity();$('next').click();}else if(e.key==='ArrowUp'&&!typing){e.preventDefault();noteActivity();$('prev').click();}});
 function matrix(){const g=G(),m=M();const cols=m.columns.filter(c=>c.name!==UNREC);return{head:cols.map(c=>c.name),body:g.plays.map(r=>cols.map(c=>r[c.name]??''))};}
 function safe(s){return String(s).replace(/[^a-z0-9]+/gi,'_').toLowerCase();}
 $('csv').onclick=async()=>{const g=G();if(!g||!g.plays.length){flash('Nothing to export');return;}if(curSettings().confirmExport&&!confirm('Export Wk'+g.week+' '+g.name+' to CSV?'))return;const {head,body}=matrix();const q=v=>/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v;const csv=[head.map(q).join(','),...body.map(r=>r.map(q).join(','))].join('\n');const fname=`hudl_${active}_wk${g.week}_${safe(g.name)}.csv`;if(DESKTOP&&window.snapcount.exportCsv){const pth=await window.snapcount.exportCsv(fname,csv);if(pth)flash('Saved CSV to disk');return;}const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download=fname;a.click();URL.revokeObjectURL(url);flash('CSV downloaded');};
@@ -747,7 +772,7 @@ function handleHudlNavSignal(){if(!hudlSyncEnabled())return;
   if(navScreen!=='work')return;
   const g=G();if(!g||!g.uploaded||!g.plays.length)return;
   if(!micAvailable())return;
-  if(listening){stopMic();setTimeout(()=>{if(hudlSyncEnabled()&&!listening)startMic();},700);}
+  if(micActive()){stopMic();setTimeout(()=>{if(hudlSyncEnabled()&&!micActive())startMic();},700);}
   else{startMic();}}
 window.addEventListener('message',e=>{const d=e&&e.data;if(d&&d.source==='snapcount-hudl-bridge'&&d.type==='navkey')handleHudlNavSignal(d.key);});
 /* ---- outgoing status: answer "what is Snap Count doing right now?" so the
@@ -1065,7 +1090,7 @@ function renderSwipe(){const box=$('swipeView');if(!box)return;const g=G(),m=M()
   const done=g.plays.filter(x=>isPlayTagged(m,x)).length;const swPct=Math.round(100*done/n);
   html+='<div class="swnav"><button class="swnavbtn" id="swPrev"'+(swStep(g,m,g.cursor,-1)<0?' disabled':'')+'>\u2190 Prev</button><div class="swprog"><span class="drivefield sm"><i class="df-fill" style="width:'+swPct+'%"></i><b class="df-ball" style="left:'+swPct+'%"></b></span><span class="swprog-t">'+swPct+'% tagged'+(p._flag?' \u00b7 \u26a0 needs sorting':'')+'</span></div><button class="swnavbtn" id="swNext"'+(swStep(g,m,g.cursor,1)<0?' disabled':'')+'>Next \u2192</button></div>';
   box.innerHTML=html;swipeAnim='';
-  $('swExit').onclick=closeSwipe;$('swRec').onclick=()=>{noteActivity(false);listening?stopMic():startMic();};$('swFill').onclick=()=>{noteActivity();logCurrent();};const _ab=$('swAddBtn');if(_ab)_ab.onclick=()=>{_ab.style.display='none';const s=$('swAddSel');s.style.display='';const hh=document.querySelector('.swaddhint');if(hh)hh.style.display='';s.focus();};$('swUtter').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();logCurrent();}});
+  $('swExit').onclick=closeSwipe;$('swRec').onclick=()=>{noteActivity(false);micActive()?stopMic():startMic();};$('swFill').onclick=()=>{noteActivity();logCurrent();};const _ab=$('swAddBtn');if(_ab)_ab.onclick=()=>{_ab.style.display='none';const s=$('swAddSel');s.style.display='';const hh=document.querySelector('.swaddhint');if(hh)hh.style.display='';s.focus();};$('swUtter').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();logCurrent();}});
   const _saa=$('swAutoAdv');if(_saa)_saa.onchange=e=>{curSettings().swipeAutoAdvance=e.target.checked;scheduleSave();};
   box.querySelectorAll('[data-swodk]').forEach(b=>b.onclick=()=>{const k=b.dataset.swodk;swOdk[k]=!swOdk[k];const g2=G(),m2=M();if(!swMatch(m2,g2.plays[g2.cursor])){const i=swFirst(g2,m2);if(i>=0)g2.cursor=i;}renderNav();renderBody();updateWarn();renderObj();});
   const su=$('swUtter');if(su)su.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();logCurrent();}});

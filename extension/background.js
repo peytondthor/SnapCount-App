@@ -20,6 +20,12 @@
 // The copy of Snap Count bundled in this extension is an extension page, not
 // a content script, so it is reached by a runtime broadcast rather than
 // tabs.sendMessage. Resolves null if no such page is open.
+// Where Snap Count lives as a website. localhost entries are for development.
+// WHEN YOU HAVE A REAL DOMAIN: add it here AND to host_permissions plus the
+// content_scripts matches in manifest.json — all three, or the remote will
+// quietly do nothing on the live site.
+const SNAPCOUNT_SITE_MATCHES = ['http://localhost/*', 'http://127.0.0.1/*'];
+
 function askBundledApp() {
   return new Promise((resolve) => {
     let settled = false;
@@ -42,7 +48,7 @@ function askSnapCountTabs() {
     // a missing file-access toggle, so it's the most likely to answer.
     askBundledApp().then((state) => {
       if (state) { finish(state); return; }
-      chrome.tabs.query({ url: ['file:///*', 'http://localhost/*', 'http://127.0.0.1/*'] }, (tabs) => {
+      chrome.tabs.query({ url: SNAPCOUNT_SITE_MATCHES }, (tabs) => {
         if (chrome.runtime.lastError || !tabs || !tabs.length) { finish(null); return; }
         let pending = tabs.length;
         for (const tab of tabs) {
@@ -67,7 +73,7 @@ function askSnapCountTabs() {
 function reviveOpenTabs() {
   const jobs = [
     { files: ['content-hudl.js'], urls: ['*://*.hudl.com/*'], allFrames: true },
-    { files: ['content-bridge.js'], urls: ['file:///*', 'http://localhost/*', 'http://127.0.0.1/*'], allFrames: false },
+    { files: ['content-bridge.js'], urls: SNAPCOUNT_SITE_MATCHES, allFrames: false },
   ];
   for (const job of jobs) {
     chrome.tabs.query({ url: job.urls }, (tabs) => {
@@ -84,16 +90,46 @@ function reviveOpenTabs() {
 
 // Opening Snap Count lives here so the popup and the setup page can't drift
 // apart — both just ask for it. Reuses the tab if one is already open.
-function openOrFocusAppTab() {
-  const url = chrome.runtime.getURL('snapcount.html');
-  const fresh = () => chrome.tabs.create({ url }, (t) => { if (t) chrome.storage.session.set({ appTabId: t.id }); });
-  chrome.storage.session.get('appTabId', (items) => {
-    if (items.appTabId == null) { fresh(); return; }
-    chrome.tabs.update(items.appTabId, { active: true }, (tab) => {
-      if (chrome.runtime.lastError || !tab) { fresh(); return; }
-      if (tab.windowId != null) chrome.windows.update(tab.windowId, { focused: true });
+//
+// Requests are queued one behind another. Coaches double-click, and looking up
+// "is a tab already open?" is asynchronous: without this, several clicks all
+// read "nothing open" before any of them has recorded a tab, and each opens its
+// own. Six quick clicks used to produce six tabs.
+let _openChain = Promise.resolve();
+function serialize(fn) {
+  _openChain = _openChain.then(fn, fn).catch(() => {});
+  return _openChain;
+}
+
+// Focus the remembered tab, or open one. Resolves once the tab id is stored, so
+// the next queued request sees it.
+function openOrFocusTab(storageKey, url) {
+  return new Promise((resolve) => {
+    const fresh = () => chrome.tabs.create({ url }, (t) => {
+      if (t) chrome.storage.session.set({ [storageKey]: t.id }, resolve);
+      else resolve();
+    });
+    chrome.storage.session.get(storageKey, (items) => {
+      const id = items[storageKey];
+      if (id == null) { fresh(); return; }
+      chrome.tabs.update(id, { active: true }, (tab) => {
+        // The coach closed it since — open a new one.
+        if (chrome.runtime.lastError || !tab) { fresh(); return; }
+        if (tab.windowId != null) chrome.windows.update(tab.windowId, { focused: true });
+        resolve();
+      });
     });
   });
+}
+
+function openOrFocusAppTab() {
+  return serialize(() => openOrFocusTab('appTabId', chrome.runtime.getURL('snapcount.html')));
+}
+function openOrFocusCalibrateTab() {
+  return serialize(() => openOrFocusTab('calibrateTabId', chrome.runtime.getURL('calibrate.html')));
+}
+function openOrFocusSetupTab() {
+  return serialize(() => openOrFocusTab('setupTabId', chrome.runtime.getURL('setup.html')));
 }
 
 chrome.runtime.onInstalled.addListener((details) => {
@@ -101,7 +137,7 @@ chrome.runtime.onInstalled.addListener((details) => {
   // Walk a brand-new coach through the rest, instead of leaving them on a
   // Chrome page with no idea what happens next.
   if (details && details.reason === 'install') {
-    chrome.tabs.create({ url: chrome.runtime.getURL('setup.html') }).catch(() => {});
+    openOrFocusSetupTab();
   }
 });
 
@@ -168,10 +204,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return;
   }
 
-  if (msg.type === 'snapcount-open-app') {
-    openOrFocusAppTab();
-    return;
-  }
+  if (msg.type === 'snapcount-open-app') { openOrFocusAppTab(); return; }
+  if (msg.type === 'snapcount-open-calibrate') { openOrFocusCalibrateTab(); return; }
+  if (msg.type === 'snapcount-open-setup') { openOrFocusSetupTab(); return; }
 
   // Calibration: the calibrate page asks us to arm (or disarm) capture mode
   // in every Hudl tab's content script.

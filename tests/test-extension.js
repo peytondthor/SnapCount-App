@@ -924,5 +924,135 @@ const { loadPlaywright, check, failCount, launchExtension, serveApp, bootToSampl
     }
   }
 
+
+  console.log('EXT 15 — clicking the toolbar button repeatedly opens ONE tab');
+  {
+    // Coaches double-click. The "is a tab already open?" lookup is async, so
+    // before this was serialized six fast clicks produced six tabs.
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-ext-'));
+    const { ctx, extId } = await launchExtension(chromium, userDataDir);
+    try {
+      const popup = await ctx.newPage();
+      await popup.goto(`chrome-extension://${extId}/popup.html`);
+      await popup.waitForTimeout(300);
+      const appTabs = () => ctx.pages().filter((p) => p.url().endsWith('/snapcount.html')).length;
+      check('setup: no app tab open yet', appTabs() === 0, appTabs());
+
+      await popup.evaluate(() => { const b = document.getElementById('openApp'); for (let i = 0; i < 6; i++) b.click(); });
+      await popup.waitForTimeout(2500);
+      check('six rapid clicks open exactly one tab', appTabs() === 1, appTabs());
+
+      // And clicking again later still reuses it rather than adding another.
+      await popup.evaluate(() => document.getElementById('openApp').click());
+      await popup.waitForTimeout(1200);
+      check('a later click still reuses that tab', appTabs() === 1, appTabs());
+
+      // Same protection for the calibration tab.
+      const calTabs = () => ctx.pages().filter((p) => p.url().endsWith('/calibrate.html')).length;
+      await popup.evaluate(() => { const b = document.getElementById('openCalibrate'); for (let i = 0; i < 5; i++) b.click(); });
+      await popup.waitForTimeout(2500);
+      check('rapid clicks on "Set up my remote" also open just one', calTabs() === 1, calTabs());
+    } finally { await ctx.close(); }
+  }
+
+  console.log('EXT 16 — the app never claims to be listening before the mic is live');
+  {
+    // Chrome shows a permission prompt on first use. The app used to flip
+    // straight to "Listening..." while that prompt sat unanswered, so a coach
+    // would call a play into a microphone that was never running.
+    // A microphone must EXIST for Chrome to bother prompting (the container has
+    // no audio hardware, so without a fake device the request fails instantly
+    // and the waiting state is never reached). Permission is deliberately NOT
+    // pre-granted: the prompt sitting unanswered is precisely the situation
+    // being tested — a coach's very first recording.
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-ext-'));
+    const { ctx, extId } = await launchExtension(chromium, userDataDir, null,
+      ['--use-fake-device-for-media-stream']);
+    try {
+      const app = await ctx.newPage();
+      await app.goto(`chrome-extension://${extId}/snapcount.html`);
+      await app.waitForTimeout(1500);
+
+      const during = await app.evaluate(async () => {
+        startMic();
+        await new Promise((r) => setTimeout(r, 500));
+        return { listening, starting: micStarting, label: document.getElementById('talktext').textContent.trim() };
+      });
+      check('does NOT report itself as recording', during.listening === false, JSON.stringify(during));
+      check('shows that it is still getting the microphone', /getting the microphone/i.test(during.label), during.label);
+      check('but knows a start is in progress', during.starting === true);
+
+      // A second click must not stack up another recogniser.
+      const second = await app.evaluate(async () => {
+        startMic();
+        await new Promise((r) => setTimeout(r, 200));
+        return { listening, starting: micStarting };
+      });
+      check('clicking again while waiting does not start a second one',
+        second.listening === false && second.starting === true, JSON.stringify(second));
+
+      // After a moment it explains what to click.
+      await app.waitForTimeout(1400);
+      const hint = await app.evaluate(() => document.getElementById('talktext').textContent.trim());
+      check('tells the coach to click Allow if the prompt is still waiting', /allow/i.test(hint), hint);
+
+      // Auto-pause must not run against a mic that never started.
+      const timerArmed = await app.evaluate(() => _idleTimer !== null);
+      check('the inactivity timer is not running for a mic that never started', timerArmed === false);
+
+      // Backing out returns to a clean state.
+      await app.evaluate(() => stopMic());
+      await app.waitForTimeout(300);
+      const after = await app.evaluate(() => ({ listening, starting: micStarting, label: document.getElementById('talktext').textContent.trim() }));
+      check('stopping clears the waiting state', after.listening === false && after.starting === false, JSON.stringify(after));
+      check('and the button goes back to normal', !/getting the microphone/i.test(after.label), after.label);
+    } finally { await ctx.close(); }
+  }
+
+  console.log('EXT 17 — setup asks for the microphone up front');
+  {
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-ext-'));
+    const { ctx, extId } = await launchExtension(chromium, userDataDir);
+    try {
+      const setup = await ctx.newPage();
+      await setup.goto(`chrome-extension://${extId}/setup.html`);
+      await setup.waitForTimeout(1200);
+      const micStep = await setup.evaluate(() => ({
+        exists: !!document.getElementById('stepMic'),
+        done: document.getElementById('stepMic').classList.contains('done'),
+        text: document.getElementById('whatMic').textContent.trim(),
+        buttonShown: getComputedStyle(document.getElementById('btnMic')).display !== 'none',
+      }));
+      check('setup has a microphone step', micStep.exists);
+      check('it is not ticked off before permission is given', micStep.done === false);
+      check('it explains why in plain words', /voice/i.test(micStep.text) && /once/i.test(micStep.text), micStep.text);
+      check('and offers a button to do it', micStep.buttonShown);
+
+      const banner = await setup.$eval('#banner', (el) => el.textContent);
+      check('setup does not claim "all set" while the mic is outstanding', !/all set/i.test(banner));
+    } finally { await ctx.close(); }
+  }
+
+  console.log('EXT 18 — packaging: least privilege and nothing fetched from outside');
+  {
+    const m = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'extension', 'manifest.json'), 'utf8'));
+    const hosts = m.host_permissions || [];
+    check('no longer asks to read all your local files',
+      !hosts.some((h) => h.startsWith('file://')), JSON.stringify(hosts));
+    check('asks only for storage and scripting',
+      JSON.stringify(m.permissions) === JSON.stringify(['storage', 'scripting']), JSON.stringify(m.permissions));
+    check('declares an author', !!m.author);
+    check('declares the oldest Chrome it works on', !!m.minimum_chrome_version, m.minimum_chrome_version);
+
+    // Everything the extension needs must ship inside it.
+    const page = fs.readFileSync(path.join(__dirname, '..', 'extension', 'snapcount.html'), 'utf8');
+    // Only things actually fetched count. An xmlns="http://www.w3.org/..."
+    // is a namespace name, never requested over the network.
+    const fetched = (page.match(/(?:src|href)\s*=\s*["']https?:\/\/[^"']+/gi) || [])
+      .filter((u) => !/localhost|127\.0\.0\.1/.test(u));
+    check('the bundled app fetches nothing from the internet to render',
+      fetched.length === 0, fetched.slice(0, 2).join(' '));
+  }
+
   process.exit(failCount() ? 1 : 0);
 })().catch((e) => { console.error('SUITE CRASH:', e); process.exit(1); });

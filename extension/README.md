@@ -16,6 +16,20 @@ A Manifest V3 Chrome/Edge extension. Watches for configured "next/prev play" key
 
 Reportedly, Hudl's own remote sends more than one key at once for its next/previous buttons — deliberately, to make cheap look-alike clickers not work as substitutes. Rather than guess at the combination, open the popup and click **Program my remote automatically**, then follow the two-step flow: click into your Hudl tab, press the button, come back. It works for a simple single-key clicker too, if that's what you have.
 
+## Hosting Snap Count as a website
+
+Coaches reach Snap Count at a web address. When you have a real domain, add it
+in **three** places or the remote will quietly do nothing on the live site:
+
+1. `manifest.json` -> `host_permissions`
+2. `manifest.json` -> the `content_scripts` entry for `content-bridge.js`
+3. `background.js` -> `SNAPCOUNT_SITE_MATCHES`
+
+The `file://` permission was removed deliberately: coaches use the website or
+the copy bundled here, so there is no reason to ask for access to everything on
+their computer. If someone does still open a downloaded `SnapCount.html`, the
+remote will not reach it — tell them to use the website instead.
+
 ## Installing it (what to tell a coach)
 
 1. **Unzip the file, and put the folder somewhere it can stay.** Chrome loads

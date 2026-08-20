@@ -41,9 +41,24 @@ function generate() {
   if (end === -1) throw new Error('unterminated <script> in the app file');
 
   const js = src.slice(bodyStart, end);
-  const html = src.slice(0, start)
+  let html = src.slice(0, start)
     + '<script src="snapcount-app.js"></script>'
     + src.slice(end + close.length);
+
+  // Drop the webfont request. An extension should carry everything it needs:
+  // fetching fonts from Google means the app renders differently on a poor
+  // connection, pings a third party every time a coach opens it (which then
+  // has to be disclosed in a privacy policy), and is the kind of remote
+  // resource Chrome Web Store review looks at closely. The stylesheet already
+  // names system fallbacks after each webfont, so this degrades rather than
+  // breaks. The hosted website keeps the webfonts — only this build strips it.
+  const before = html;
+  html = html.replace(/<link[^>]*fonts\.googleapis\.com[^>]*>\s*/g, '')
+             .replace(/<link[^>]*fonts\.gstatic\.com[^>]*>\s*/g, '')
+             .replace(/@import\s+url\([^)]*fonts\.googleapis\.com[^)]*\);?/g, '');
+  if (before === html && /fonts\.googleapis\.com/.test(before)) {
+    throw new Error('found a Google Fonts reference but could not strip it — check the build step');
+  }
 
   // snapcount-ext.js must load after the app so the app's functions exist.
   const marker = '</body>';

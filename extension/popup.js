@@ -64,27 +64,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
 selNext.addEventListener('change', () => { if (selNext.value !== '__combo') chrome.storage.sync.set({ hudlNextKeys: [selNext.value] }); });
 selPrev.addEventListener('change', () => { if (selPrev.value !== '__combo') chrome.storage.sync.set({ hudlPrevKeys: [selPrev.value] }); });
 
-// Focus an already-open calibration tab instead of piling up a new one every
-// time this gets clicked. chrome.tabs.query's url filter needs the "tabs"
-// permission (or a matching host permission) to resolve at all — even for
-// the extension's own pages — and this extension deliberately doesn't
-// request that (see manifest.json). So the tab id is remembered directly
-// instead: chrome.tabs.update/create by id need no extra permission.
-function openOrFocusCalibrateTab() {
-  const url = chrome.runtime.getURL('calibrate.html');
-  chrome.storage.session.get('calibrateTabId', (items) => {
-    const existingId = items.calibrateTabId;
-    if (existingId == null) { createCalibrateTab(url); return; }
-    chrome.tabs.update(existingId, { active: true }, (tab) => {
-      if (chrome.runtime.lastError || !tab) { createCalibrateTab(url); return; }
-      if (tab.windowId != null) chrome.windows.update(tab.windowId, { focused: true });
-    });
-  });
-}
-function createCalibrateTab(url) {
-  chrome.tabs.create({ url }, (tab) => { chrome.storage.session.set({ calibrateTabId: tab.id }); });
-}
-document.getElementById('openCalibrate').addEventListener('click', openOrFocusCalibrateTab);
+// Opening tabs is handled in one place, in the background worker, where the
+// requests are queued. Doing it here meant several fast clicks each opened
+// their own tab, because the "is one already open?" lookup is asynchronous.
+document.getElementById('openCalibrate').addEventListener('click', () => {
+  chrome.runtime.sendMessage({ type: 'snapcount-open-calibrate' });
+});
 
 // Opening (or re-focusing) Snap Count is handled in one place, in the
 // background worker, so the popup and the setup page can't behave differently.
@@ -95,7 +80,7 @@ document.getElementById('openApp').addEventListener('click', () => {
 });
 
 document.getElementById('openSetup').addEventListener('click', () => {
-  chrome.tabs.create({ url: chrome.runtime.getURL('setup.html') });
+  chrome.runtime.sendMessage({ type: 'snapcount-open-setup' });
 });
 
 function setStatusRow(rowId, valId, state, text) {
@@ -143,27 +128,20 @@ document.getElementById('reloadHudl').addEventListener('click', () => {
   });
 });
 
-// Is the Snap Count tab actually reachable, and if not, why? Opening Snap
-// Count by double-clicking the HTML file is the common case, and Chrome
-// requires a per-extension "Allow access to file URLs" toggle for that to
-// work at all — a step with no on-screen hint anywhere, which silently
-// leaves everything reading "Not connected".
+// Is Snap Count reachable? The bundled copy always is, so if nothing answers
+// the coach simply hasn't opened it — point them at the button rather than
+// leaving a bare "Not open".
 function refreshAppStatus() {
   chrome.runtime.sendMessage({ type: 'snapcount-get-app-state' }, (resp) => {
     if (chrome.runtime.lastError) return;
-    const warn = document.getElementById('fileWarn');
+    const hint = document.getElementById('fileWarn');
     if (resp && resp.state) {
       setStatusRow('rowApp', 'valApp', 'on', resp.state.recording ? 'Recording' : 'Connected');
-      warn.style.display = 'none';
+      hint.style.display = 'none';
       return;
     }
     setStatusRow('rowApp', 'valApp', 'warn', 'Not open');
-    // Only blame file access when that's genuinely the blocker.
-    try {
-      chrome.extension.isAllowedFileSchemeAccess((allowed) => {
-        warn.style.display = allowed ? 'none' : 'block';
-      });
-    } catch (e) { warn.style.display = 'none'; }
+    hint.style.display = 'block';
   });
 }
 

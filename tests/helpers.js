@@ -78,12 +78,12 @@ const EXT_DIR = path.join(__dirname, '..', 'extension');
 // (tests/run.js wraps extension suites in xvfb-run for that reason).
 // extDir defaults to the real extension/ folder; pass a different one (e.g.
 // a modified copy) to test an alternate build against the same harness.
-async function launchExtension(chromium, userDataDir, extDir) {
+async function launchExtension(chromium, userDataDir, extDir, extraArgs) {
   const dir = extDir || EXT_DIR;
   const ctx = await chromium.launchPersistentContext(userDataDir, {
     executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium',
     headless: false,
-    args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
+    args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`, ...(extraArgs || [])],
   });
   let sw = ctx.serviceWorkers()[0];
   if (!sw) sw = await ctx.waitForEvent('serviceworker', { timeout: 10000 });

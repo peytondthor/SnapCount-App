@@ -21,25 +21,38 @@
   "background": {
     "service_worker": "background.js"
   },
-  "permissions": ["storage", "scripting"],
+  "permissions": [
+    "storage",
+    "scripting"
+  ],
   "host_permissions": [
     "*://*.hudl.com/*",
-    "file:///*",
     "http://localhost/*",
     "http://127.0.0.1/*"
   ],
   "content_scripts": [
     {
-      "matches": ["*://*.hudl.com/*"],
-      "js": ["content-hudl.js"],
+      "matches": [
+        "*://*.hudl.com/*"
+      ],
+      "js": [
+        "content-hudl.js"
+      ],
       "run_at": "document_idle",
       "all_frames": true
     },
     {
-      "matches": ["file:///*", "http://localhost/*", "http://127.0.0.1/*"],
-      "js": ["content-bridge.js"],
+      "matches": [
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "content-bridge.js"
+      ],
       "run_at": "document_start",
       "all_frames": false
     }
-  ]
+  ],
+  "author": "Peyton Thor",
+  "minimum_chrome_version": "102"
 }

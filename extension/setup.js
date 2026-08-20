@@ -23,7 +23,7 @@ function setStep(id, state, text) {
   }
   if (text) what.textContent = text;
 }
-['App', 'Hudl', 'Remote'].forEach((k, i) => { $('mark' + k).dataset.n = String(i + 1); });
+['App', 'Mic', 'Hudl', 'Remote'].forEach((k, i) => { $('mark' + k).dataset.n = String(i + 1); });
 
 function ask(msg) {
   return new Promise((resolve) => {
@@ -41,6 +41,47 @@ function ask(msg) {
 
 let appOpen = false;
 let hudlOpen = false;
+let micGranted = false;
+
+// Asking here rather than in the app is deliberate. The setup page and Snap
+// Count share the same address, so permission granted here covers both — and a
+// coach gets the browser's microphone prompt now, calmly, instead of it
+// appearing for the first time mid-play when they press the remote.
+async function refreshMic() {
+  let state = 'prompt';
+  try { state = (await navigator.permissions.query({ name: 'microphone' })).state; }
+  catch (e) { state = 'unknown'; }
+  micGranted = state === 'granted';
+  const btn = $('btnMic');
+  if (micGranted) {
+    setStep('Mic', 'done', 'Your microphone is ready.');
+    btn.style.display = 'none';
+  } else if (state === 'denied') {
+    setStep('Mic', 'wait', 'Your browser is blocking the microphone for Snap Count. Click the microphone icon in the address bar above and choose Allow, then come back here.');
+    btn.style.display = 'none';
+  } else {
+    setStep('Mic', 'wait', 'Snap Count tags plays from your voice, so it needs permission to use your microphone. You only do this once.');
+    btn.style.display = '';
+  }
+}
+
+$('btnMic').addEventListener('click', async () => {
+  const btn = $('btnMic');
+  btn.disabled = true; btn.textContent = 'Waiting for you to choose Allow…';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((t) => t.stop()); // we only needed the permission
+    micGranted = true;
+    setStep('Mic', 'done', 'Your microphone is ready.');
+    btn.style.display = 'none';
+  } catch (e) {
+    const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+    setStep('Mic', 'wait', denied
+      ? 'That came back blocked. Click the microphone icon in the address bar above, choose Allow, then try again.'
+      : 'No microphone was found. Plug one in (or check your headset) and try again.');
+    btn.disabled = false; btn.textContent = 'Try again';
+  }
+});
 
 async function refresh() {
   const [appResp, tagResp, sigResp] = await Promise.all([
@@ -64,7 +105,9 @@ async function refresh() {
     $('btnApp').textContent = 'Go to Snap Count';
   }
 
-  // 2 — Hudl open
+  await refreshMic();
+
+  // 3 — Hudl open
   hudlOpen = !!(tagResp && tagResp.tabs);
   if (!hudlOpen) {
     setStep('Hudl', 'wait', 'Open Hudl in another tab and pull up the game you\'re breaking down.');
@@ -76,7 +119,7 @@ async function refresh() {
     setStep('Hudl', 'done', 'Your film is open and connected.');
   }
 
-  // 3 — remote seen. Only meaningful once there is a Hudl tab to press it on.
+  // 4 — remote seen. Only meaningful once there is a Hudl tab to press it on.
   const seenAt = sigResp && sigResp.lastHudlSignalAt;
   const everSeen = !!seenAt;
   if (everSeen) {
@@ -87,7 +130,7 @@ async function refresh() {
     setStep('Remote', 'wait', 'Press the next-play button on your remote now. This turns green the moment we see it.');
   }
 
-  const allDone = appOpen && hudlOpen && everSeen;
+  const allDone = appOpen && micGranted && hudlOpen && everSeen;
   const banner = $('banner');
   banner.classList.toggle('done', allDone);
   banner.innerHTML = allDone
@@ -102,7 +145,7 @@ $('btnHudl').addEventListener('click', () => {
   chrome.tabs.create({ url: 'https://www.hudl.com/' });
 });
 $('btnCal').addEventListener('click', () => {
-  chrome.tabs.create({ url: chrome.runtime.getURL('calibrate.html') });
+  chrome.runtime.sendMessage({ type: 'snapcount-open-calibrate' });
 });
 
 refresh();
