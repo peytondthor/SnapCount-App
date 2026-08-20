@@ -1,0 +1,86 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Program your Hudl remote</title>
+<style>
+  body{margin:0;background:#0E1311;color:#EAEFEA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:28px 24px}
+  .head{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+  .logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(150deg,#FFD84F,#F2B500);color:#15130a;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center}
+  h1{font-size:18px;margin:0}
+  .sub{color:#8A9590;font-size:12px;margin-top:2px}
+  .steps{display:flex;gap:8px;margin-bottom:22px}
+  .step{flex:1;height:4px;border-radius:3px;background:#283330}
+  .step.done{background:#4FB477}
+  .step.active{background:#F2B500}
+  .panel{display:none}
+  .panel.active{display:block}
+  .taskh{font-size:15px;font-weight:700;margin:0 0 10px}
+  .taskh b{color:#F2B500}
+  ol{color:#c8d0cc;font-size:13.5px;line-height:1.7;padding-left:20px;margin:0 0 18px}
+  .capturebox{display:flex;align-items:center;gap:12px;padding:14px;border-radius:12px;border:1px solid #324039;background:#1B2421;margin-bottom:16px}
+  .dot{width:11px;height:11px;border-radius:50%;background:#5C6863;flex:0 0 auto}
+  .capturebox.listening .dot{background:#F2A341;animation:pulse 1.2s infinite}
+  .capturebox.got .dot{background:#4FB477}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(242,163,65,.6)}70%{box-shadow:0 0 0 9px rgba(242,163,65,0)}100%{box-shadow:0 0 0 0 rgba(242,163,65,0)}}
+  .capturetext{font-size:13px}
+  .capturetext .keys{font-family:ui-monospace,monospace;color:#FFD84F;font-weight:700;font-size:14px}
+  .btnrow{display:flex;gap:10px}
+  button{font-family:inherit;font-size:13px;font-weight:600;border-radius:9px;padding:10px 16px;cursor:pointer;border:1px solid #324039;background:transparent;color:#EAEFEA}
+  button:hover{border-color:#F2B500}
+  button.primary{background:linear-gradient(150deg,#FFD84F,#F2B500);color:#15130a;border:0}
+  button:disabled{opacity:.4;cursor:default}
+  .done-panel{text-align:center;padding:16px 0}
+  .done-panel .check{font-size:36px;margin-bottom:8px}
+  .summary{font-family:ui-monospace,monospace;font-size:12.5px;color:#8A9590;margin:12px 0 20px;line-height:1.8}
+  .summary b{color:#FFD84F}
+  .note{font-size:11.5px;color:#8A9590;line-height:1.6;margin-top:16px;border-top:1px solid #283330;padding-top:14px}
+</style>
+</head>
+<body>
+  <div class="head">
+    <div class="logo">SC</div>
+    <div><h1>Program your Hudl remote</h1><div class="sub">Snap Count will learn exactly what your remote sends.</div></div>
+  </div>
+  <div class="steps"><div class="step" id="bar1"></div><div class="step" id="bar2"></div></div>
+
+  <div class="panel active" id="panelNext">
+    <div class="taskh">Step 1 — <b>Next play</b></div>
+    <ol>
+      <li>Click <b>Start listening</b> below.</li>
+      <li>Press the button on your remote that skips to the <b>next play</b>. It doesn't matter which window has focus — this runs system-wide.</li>
+    </ol>
+    <div class="capturebox" id="captureBoxNext"><span class="dot"></span><span class="capturetext" id="captureTextNext">Not listening yet</span></div>
+    <div class="btnrow">
+      <button class="primary" id="listenNext">Start listening</button>
+      <button id="useNext" disabled>Use this &amp; continue</button>
+    </div>
+  </div>
+
+  <div class="panel" id="panelPrev">
+    <div class="taskh">Step 2 — <b>Previous play</b></div>
+    <ol>
+      <li>Click <b>Start listening</b> below.</li>
+      <li>Press the button on your remote that goes back to the <b>previous play</b>.</li>
+    </ol>
+    <div class="capturebox" id="captureBoxPrev"><span class="dot"></span><span class="capturetext" id="captureTextPrev">Not listening yet</span></div>
+    <div class="btnrow">
+      <button class="primary" id="listenPrev">Start listening</button>
+      <button id="usePrev" disabled>Use this &amp; finish</button>
+    </div>
+  </div>
+
+  <div class="panel" id="panelDone">
+    <div class="done-panel">
+      <div class="check">✓</div>
+      <div class="taskh">Your remote is programmed</div>
+      <div class="summary" id="summary"></div>
+      <button class="primary" id="closeBtn">Done</button>
+      <button id="redoBtn">Start over</button>
+    </div>
+  </div>
+
+  <div class="note">This only teaches Snap Count what a <b>quick press</b> of each button sends. Holding a button to fast-forward/rewind is left alone — it's already ignored so scrubbing never gets mistaken for a "next play" press.</div>
+  <script src="calibrate-renderer.js"></script>
+</body>
+</html>

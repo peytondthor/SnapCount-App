@@ -1,0 +1,147 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Snap Count</title>
+<style>
+  :root{
+    --ink:#0E1311;--panel:#161D1A;--panel2:#1B2421;--chalk:#EAEFEA;--muted:#8A9590;--faint:#7E8B85;
+    --line:#283330;--line2:#324039;--accent:#F2B500;--accent2:#FFD84F;--accent-text:#FFD23F;
+    --go:#4FB477;--warn:#F2A341;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{width:312px;margin:0;background:var(--ink);color:var(--chalk);font:13px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  button,select{font:inherit}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+  .head{display:flex;align-items:center;gap:11px;padding:15px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+  .logo{width:32px;height:32px;border-radius:9px;background:linear-gradient(150deg,var(--accent2),var(--accent) 60%,#E2A800);color:#15130a;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 4px 12px -4px rgba(242,181,0,.5)}
+  .title{font-weight:700;font-size:14px;letter-spacing:.01em}
+  .sub{color:var(--faint);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;margin-top:2px}
+
+  .body{padding:14px 16px 16px}
+
+  .statuscard{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:4px 12px;margin-bottom:14px}
+  .strow{display:flex;align-items:center;gap:9px;padding:8px 0}
+  .strow + .strow{border-top:1px solid var(--line)}
+  .sdot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:0 0 auto;transition:background .2s}
+  .strow.on .sdot{background:var(--go);box-shadow:0 0 8px rgba(79,180,119,.55)}
+  .strow.warn .sdot{background:var(--warn)}
+  .slab{color:var(--muted);font-size:12px}
+  .sval{margin-left:auto;font-size:12px;color:var(--chalk);text-align:right}
+  .strow.on .sval{color:var(--go)}
+  .strow.warn .sval{color:var(--warn)}
+
+  .fixbtn{display:block;width:100%;text-align:center;border:1px solid var(--warn);background:transparent;color:var(--warn);
+    border-radius:9px;padding:9px;margin:-6px 0 14px;cursor:pointer;font-weight:600;font-size:12.5px;transition:background .15s}
+  .fixbtn:hover{background:rgba(242,163,65,.12)}
+
+  .calbtn{display:block;width:100%;text-align:center;border:0;border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer;
+    background:linear-gradient(150deg,var(--accent2),var(--accent) 60%,#E2A800);color:#15130a;font-weight:700;font-size:13.5px;
+    box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 6px 16px -8px rgba(242,181,0,.55);transition:filter .15s,transform .08s}
+  .calbtn:hover{filter:brightness(1.06)}
+  .calbtn:active{transform:scale(.985)}
+  .calnote{font-size:11px;color:var(--faint);line-height:1.55;margin-bottom:16px}
+
+  .lab{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:0 0 9px;border-top:1px solid var(--line);padding-top:14px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .row span{color:var(--muted);font-size:12.5px}
+  select{background:var(--panel2);color:var(--chalk);border:1px solid var(--line2);border-radius:7px;padding:6px 8px;font-size:12px;cursor:pointer;transition:border-color .15s}
+  select:hover{border-color:var(--accent)}
+
+  .mapping{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:11px 12px}
+  .maprow{display:flex;align-items:center;gap:8px;min-height:26px}
+  .maprow + .maprow{margin-top:7px}
+  .maplab{flex:0 0 62px;color:var(--faint);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+  .mapkeys{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  kbd{font:600 11px var(--mono);color:var(--accent-text);background:var(--panel2);border:1px solid var(--line2);border-bottom-width:2px;border-radius:6px;padding:2.5px 8px;white-space:nowrap}
+  .plus{color:var(--faint);font-size:11px}
+
+  .note{font-size:11px;color:var(--faint);line-height:1.6;border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+  .note b{color:var(--muted);font-weight:600}
+
+  .adv{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+  .adv summary{cursor:pointer;font-size:11.5px;color:var(--faint);list-style:none}
+  .adv summary::-webkit-details-marker{display:none}
+  .adv summary::before{content:'▸ ';color:var(--faint)}
+  .adv[open] summary::before{content:'▾ '}
+  .adv summary:hover{color:var(--muted)}
+  .advbody{padding-top:12px}
+  .ghostbtn{display:block;width:100%;border:1px solid var(--line2);background:transparent;color:var(--chalk);
+    border-radius:9px;padding:8px;cursor:pointer;font-size:12px;font-weight:600;margin-bottom:6px}
+  .ghostbtn:hover{border-color:var(--accent);color:var(--accent)}
+
+  .fixbody{padding:18px 16px}
+  .fixbody h2{font-size:14px;margin:0 0 10px}
+  .fixbody ol{margin:0 0 12px;padding-left:20px;color:#c8d0cc;font-size:12.5px;line-height:1.7}
+  .fixbody b{color:var(--chalk)}
+  .fixnote{font-size:11px;color:var(--faint);line-height:1.55;border-top:1px solid var(--line);padding-top:12px}
+  .warnnote{border:1px solid var(--warn);border-radius:9px;padding:10px 11px;margin:-6px 0 14px;color:#D9C4A2}
+  .warnnote b{color:var(--warn);font-weight:600}
+
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+  <div id="notInstalled" style="display:none">
+    <div class="head">
+      <div class="logo">SC</div>
+      <div><div class="title">This isn't installed yet</div><div class="sub">Snap Count companion</div></div>
+    </div>
+    <div class="fixbody">
+      <h2>You opened this page directly — it needs to be installed in Chrome first.</h2>
+      <ol>
+        <li>Go to <b>chrome://extensions</b> (paste that into the address bar)</li>
+        <li>Turn on <b>Developer mode</b>, top right</li>
+        <li>Click <b>Load unpacked</b> and pick this extension's folder</li>
+        <li>Then click the Snap Count icon in Chrome's toolbar — not this file</li>
+      </ol>
+      <div class="fixnote">Once it's loaded that way, this same page becomes fully clickable — nothing else needs to change.</div>
+    </div>
+  </div>
+  <div id="app">
+  <div class="head">
+    <div class="logo">SC</div>
+    <div><div class="title">Snap Count</div><div class="sub">Remote &amp; film helper</div></div>
+  </div>
+  <div class="body">
+    <div class="statuscard">
+      <div class="strow" id="rowApp"><span class="sdot"></span><span class="slab">Snap Count</span><span class="sval" id="valApp">Checking&hellip;</span></div>
+      <div class="strow" id="rowTab"><span class="sdot"></span><span class="slab">Your film</span><span class="sval" id="valTab">Checking…</span></div>
+      <div class="strow" id="rowSig"><span class="sdot"></span><span class="slab">Your remote</span><span class="sval" id="valSig">Not used yet</span></div>
+      <div class="strow" id="rowTag"><span class="sdot"></span><span class="slab">On-screen display</span><span class="sval" id="valTag">Checking&hellip;</span></div>
+    </div>
+    <button class="fixbtn" id="reloadHudl" style="display:none">Refresh my film page</button>
+    <div class="fixnote warnnote" id="fileWarn" style="display:none">
+      <b>Snap Count isn&rsquo;t open yet.</b>
+      Tap <b>Open Snap Count</b> below &mdash; the copy built into this extension always connects.
+    </div>
+
+    <button class="calbtn" id="openApp">Open Snap Count →</button>
+    <div class="calnote">Opens the copy built into this extension. It connects on its own, every time.</div>
+
+    <button class="calbtn" id="openCalibrate">Set up my remote →</button>
+    <div class="calnote"><b>Only if you need it.</b> Most remotes already work — try pressing yours on your film first. Do this if nothing happens when you press it.</div>
+
+    <div class="note"><b>A quick press</b> moves to the next or previous play and starts recording.
+      <b>Holding the button</b> to fast-forward or rewind is left alone — recording won't start while you're scrubbing.</div>
+
+    <details class="adv">
+      <summary>More options</summary>
+      <div class="advbody">
+        <button class="ghostbtn" id="openSetup">Show my set-up check</button>
+        <div class="lab">Pick a button by hand</div>
+        <div class="row"><span>Next play</span><select id="selNext"></select></div>
+        <div class="row"><span>Previous play</span><select id="selPrev"></select></div>
+        <div class="mapping">
+          <div class="maprow"><span class="maplab">Next</span><span class="mapkeys" id="mapNext"></span></div>
+          <div class="maprow"><span class="maplab">Prev</span><span class="mapkeys" id="mapPrev"></span></div>
+        </div>
+      </div>
+    </details>
+  </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

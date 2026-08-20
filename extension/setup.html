@@ -1,0 +1,122 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Getting started — Snap Count</title>
+<style>
+  :root{
+    --ink:#0E1311;--panel:#161D1A;--panel2:#1B2421;--chalk:#EAEFEA;--muted:#8A9590;--faint:#7E8B85;
+    --line:#283330;--line2:#324039;--accent:#F2B500;--accent2:#FFD84F;--accent-text:#FFD23F;
+    --go:#4FB477;--warn:#F2A341;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(900px 260px at 50% -80px,rgba(242,181,0,.12),transparent 70%),var(--ink);
+    color:var(--chalk);font:15px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;display:flex;justify-content:center;padding:52px 20px 80px}
+  button{font:inherit}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+
+  .card{max-width:620px;width:100%}
+  .head{display:flex;align-items:center;gap:15px;margin-bottom:10px}
+  .logo{width:46px;height:46px;border-radius:13px;background:linear-gradient(150deg,var(--accent2),var(--accent) 60%,#E2A800);
+    color:#15130a;font-weight:800;font-size:19px;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 6px 16px -6px rgba(242,181,0,.5)}
+  h1{font-size:24px;margin:0;letter-spacing:.01em}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 30px 61px}
+
+  .banner{border-radius:14px;padding:16px 18px;margin-bottom:24px;font-size:14.5px;line-height:1.6;
+    border:1px solid var(--line2);background:var(--panel)}
+  .banner.done{border-color:var(--go);background:rgba(79,180,119,.1)}
+  .banner b{color:var(--chalk)}
+  .banner.done b{color:var(--go)}
+
+  .step{display:flex;gap:15px;align-items:flex-start;padding:18px 0;border-top:1px solid var(--line)}
+  .mark{width:27px;height:27px;border-radius:50%;flex:0 0 auto;margin-top:1px;display:flex;align-items:center;
+    justify-content:center;font-size:14px;font-weight:700;border:1.5px solid var(--line2);color:var(--faint);
+    background:var(--panel2);transition:background .25s,border-color .25s,color .25s}
+  .step.done .mark{background:var(--go);border-color:var(--go);color:#0E1311}
+  .step.wait .mark{border-color:var(--accent);color:var(--accent-text)}
+  .body{flex:1;min-width:0}
+  .title{font-weight:650;font-size:16px;margin-bottom:3px}
+  .step.done .title{color:var(--go)}
+  .what{color:var(--muted);font-size:14px}
+  .step.done .what{color:var(--faint)}
+  .act{margin-top:11px}
+  button.go{border:0;border-radius:9px;padding:9px 17px;cursor:pointer;font-weight:650;font-size:14px;
+    background:linear-gradient(150deg,var(--accent2),var(--accent) 60%,#E2A800);color:#15130a;
+    box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 6px 16px -8px rgba(242,181,0,.55)}
+  button.go:hover{filter:brightness(1.06)}
+  button.ghost{background:transparent;border:1px solid var(--line2);color:var(--chalk);border-radius:9px;
+    padding:9px 17px;cursor:pointer;font-weight:600;font-size:14px}
+  button.ghost:hover{border-color:var(--accent)}
+
+  .foot{margin-top:34px;border-top:1px solid var(--line);padding-top:20px;color:var(--faint);font-size:13.5px;line-height:1.7}
+  .foot b{color:var(--muted)}
+  details{margin-top:14px}
+  summary{cursor:pointer;color:var(--muted);font-size:13.5px}
+  details p{margin:10px 0 0;font-size:13.5px}
+
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="head">
+      <div class="logo">SC</div>
+      <h1>You're almost ready</h1>
+    </div>
+    <p class="sub">Snap Count is installed. Nothing here needs setting up by hand &mdash; each line below
+      ticks itself off as soon as it's done.</p>
+
+    <div class="banner" id="banner">Leave this page open while you get going. It watches for each step and updates on its own.</div>
+
+    <div class="step" id="stepApp">
+      <div class="mark" id="markApp">1</div>
+      <div class="body">
+        <div class="title">Open Snap Count</div>
+        <div class="what" id="whatApp">This is where your plays get tagged.</div>
+        <div class="act"><button class="go" id="btnApp">Open Snap Count</button></div>
+      </div>
+    </div>
+
+    <div class="step" id="stepMic">
+      <div class="mark" id="markMic">2</div>
+      <div class="body">
+        <div class="title">Let Snap Count hear you</div>
+        <div class="what" id="whatMic">Snap Count tags plays from your voice, so it needs permission to use your microphone. You only do this once.</div>
+        <div class="act"><button class="ghost" id="btnMic">Turn on my microphone</button></div>
+      </div>
+    </div>
+
+    <div class="step" id="stepHudl">
+      <div class="mark" id="markHudl">3</div>
+      <div class="body">
+        <div class="title">Open your film on Hudl</div>
+        <div class="what" id="whatHudl">Open Hudl in another tab and pull up the game you're breaking down.</div>
+        <div class="act"><button class="ghost" id="btnHudl">Open Hudl</button></div>
+      </div>
+    </div>
+
+    <div class="step" id="stepRemote">
+      <div class="mark" id="markRemote">4</div>
+      <div class="body">
+        <div class="title">Press your remote once</div>
+        <div class="what" id="whatRemote">With your film on screen, press the next-play button on your remote.
+          The moment we see it, this line turns green.</div>
+        <div class="act"><button class="ghost" id="btnCal">My remote isn't doing anything</button></div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <b>Everything is remembered.</b> Next time, just open Snap Count and your film &mdash; your remote and
+      your settings come back on their own. There's nothing to set up again.
+      <details>
+        <summary>What if I close this page too early?</summary>
+        <p>Nothing breaks. You can reopen it any time from the Snap Count button next to your address bar.
+          Everything it checks is also shown there.</p>
+      </details>
+    </div>
+  </div>
+  <script src="setup.js"></script>
+</body>
+</html>

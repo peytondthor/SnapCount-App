@@ -1,11 +1,18 @@
 <!-- Snap Count — season-master gate per category, games by week, unrecognized-tag capture + alert, film panel -->
-<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Snap Count &mdash; Voice Film Tagging for Football Coaches</title>
+<meta name="description" content="Tag football film by voice, in your program's own language, then export straight back into Hudl. Built for coaches who want a full game broken down in minutes, not hours." />
+<meta name="theme-color" content="#0C1410" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F2B500'/%3E%3Ctext x='32' y='45' font-family='Arial' font-size='33' font-weight='bold' text-anchor='middle' fill='%2315130a'%3ESC%3C/text%3E%3C/svg%3E" />
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Saira:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap');
-  :root{--ink:#0E1311;--panel:#161D1A;--panel2:#1B2421;--chalk:#EAEFEA;--muted:#8A9590;--faint:#5C6863;--line:#283330;--line2:#324039;--live:#E2483D;--go:#4FB477;--warn:#F2A341;
+  @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+  :root{--ink:#0C1410;--panel:#152119;--panel2:#1B2A20;--chalk:#F4F7F1;--muted:#94A398;--faint:#7E8D83;--line:#263529;--line2:#33473B;--live:#E2483D;--go:#4FB477;--warn:#F2A341;
     --accent:#F2B500;--accent-soft:rgba(242,181,0,.14);--accent-line:rgba(242,181,0,.4);
-    --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;--disp:'Saira Condensed',system-ui,sans-serif;--body:'Saira',system-ui,sans-serif;}
+    --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;--disp:'Oswald',system-ui,sans-serif;--body:'Barlow',system-ui,sans-serif;}
   *{box-sizing:border-box} html,body{margin:0}
   body{background:radial-gradient(1200px 320px at 50% -120px,var(--accent-soft),transparent 70%),var(--ink);color:var(--chalk);font-family:var(--body);-webkit-font-smoothing:antialiased;line-height:1.45;transition:background .35s}
   .wrap{max-width:1200px;margin:0 auto;padding:20px 20px 64px}
@@ -30,6 +37,7 @@
   .callout{border:1px solid var(--warn);background:rgba(242,163,65,.1);border-radius:9px;padding:11px 13px;margin-bottom:18px;font-size:13px;color:var(--chalk)} .callout b{color:var(--warn)}
   .bigupload{width:100%;cursor:pointer;font-family:var(--disp);text-transform:uppercase;letter-spacing:.08em;font-weight:700;font-size:21px;color:#15130a;background:var(--accent);border:0;border-radius:12px;padding:18px;display:flex;align-items:center;justify-content:center;gap:12px}
   .bigupload:hover{filter:brightness(1.07)} .gatehint{font-family:var(--mono);font-size:12px;color:var(--faint);margin-top:12px;text-align:center}
+  .gatecard .statusmsg{text-align:center;margin-top:10px}
   .games{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:16px 0 4px}
   .gtitle{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);margin-right:4px}
   .gchip{display:flex;align-items:center;gap:8px;cursor:pointer;font-family:var(--mono);font-size:12.5px;border:1px solid var(--line2);background:var(--panel);color:var(--muted);border-radius:20px;padding:7px 13px}
@@ -104,6 +112,10 @@
   .databar button{font-family:var(--mono);font-size:12px;border:1px solid var(--line2);background:transparent;color:var(--muted);border-radius:8px;padding:7px 12px;cursor:pointer}
   .databar button:hover{border-color:var(--accent);color:var(--accent)}
   .databar #backupStatus{margin-left:2px}
+  .hsyncbadge{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;padding:3px 9px;border-radius:20px;border:1px solid var(--line2)}
+  .hsyncbadge .hd{width:7px;height:7px;border-radius:50%;background:var(--faint)}
+  .hsyncbadge.waiting{color:var(--warn);border-color:var(--warn)} .hsyncbadge.waiting .hd{background:var(--warn)}
+  .hsyncbadge.live{color:var(--go);border-color:var(--go)} .hsyncbadge.live .hd{background:var(--go);animation:pulse 1.4s infinite}
   #backupPanel{margin-top:8px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:6px;max-width:440px;font-family:var(--mono);font-size:12px}
   #backupPanel .brow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 8px;border-bottom:1px solid var(--line)}
   #backupPanel .brow:last-child{border-bottom:0}
@@ -179,6 +191,7 @@
   .gearbtn:hover{border-color:var(--accent);color:var(--accent)}
   .settingsmenu{position:absolute;top:calc(100% + 8px);right:0;width:312px;background:var(--panel2);border:1px solid var(--line2);border-radius:13px;box-shadow:var(--shadow);padding:13px;z-index:62}
   .settingsmenu h4{margin:2px 2px 8px;font-family:var(--disp);text-transform:uppercase;letter-spacing:.05em;font-size:14px;color:var(--accent-text)}
+  .advnote{font-family:var(--mono);font-size:11px;color:var(--faint);line-height:1.55;padding:2px 4px 10px}
   .setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 4px;border-bottom:1px solid var(--line)}
   .setrow .lab{font-family:var(--mono);font-size:12px;color:var(--chalk)} .setrow .lab small{display:block;color:var(--faint);font-size:10.5px;margin-top:2px;letter-spacing:.02em}
   .setrow select{background:var(--ink);border:1px solid var(--line2);border-radius:7px;color:var(--chalk);font-family:var(--mono);font-size:12px;padding:7px 8px;outline:none;cursor:pointer} .setrow select:focus{border-color:var(--accent)}
@@ -253,7 +266,7 @@
   .home{max-width:840px;margin:14px auto 0;text-align:center;padding:26px 10px 6px}
   .home .hlogo{width:64px;height:64px;border-radius:18px;margin:0 auto 15px;background:linear-gradient(135deg,#FFD23F,#F2B500);color:#15130a;font-family:var(--disp);font-weight:700;font-size:30px;display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow)}
   .home .hname{font-family:var(--disp);text-transform:uppercase;letter-spacing:.16em;font-weight:600;font-size:12px;color:var(--muted)}
-  .home .htag{font-family:var(--disp);font-weight:700;font-size:clamp(25px,4.6vw,38px);line-height:1.06;margin:11px auto 0;max-width:18ch;color:var(--accent-text)}
+  .home .htag{font-family:var(--disp);font-weight:700;text-transform:none;letter-spacing:normal;font-size:clamp(25px,4.6vw,38px);line-height:1.06;margin:11px auto 0;max-width:18ch;color:var(--accent-text)}
   .home .hsub{color:var(--muted);font-size:15px;max-width:52ch;margin:14px auto 0;line-height:1.6}
   .sidecards{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:32px auto 0;max-width:700px}
   @media(max-width:600px){.sidecards{grid-template-columns:1fr}}
@@ -268,6 +281,15 @@
   .sidecard.off{--sc-c:#F2B500;--sc-t:#FFD23F;--sc-soft:rgba(242,181,0,.16);--sc-line:rgba(242,181,0,.45)}
   .sidecard.def{--sc-c:#36B0E0;--sc-t:#79CDF5;--sc-soft:rgba(54,176,224,.18);--sc-line:rgba(54,176,224,.5)}
   .home .hhint{font-family:var(--mono);font-size:12px;color:var(--faint);margin-top:24px}
+  .howitworks{max-width:820px;margin:40px auto 0;padding-top:32px;border-top:1px solid var(--line)}
+  .hiw-title{font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint);text-align:center;margin-bottom:22px}
+  .hiw-steps{display:flex;align-items:flex-start;justify-content:center;gap:16px}
+  .hiw-step{flex:1 1 0;max-width:230px;text-align:center}
+  .hiw-n{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--accent-text);font-family:var(--disp);font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+  .hiw-t{font-family:var(--disp);text-transform:uppercase;letter-spacing:.03em;font-weight:700;font-size:15px;color:var(--chalk);line-height:1.2}
+  .hiw-d{color:var(--muted);font-size:12.5px;margin-top:7px;line-height:1.55}
+  .hiw-arrow{align-self:center;color:var(--faint);font-size:20px;margin-top:2px;flex:0 0 auto}
+  @media(max-width:700px){.hiw-steps{flex-direction:column;align-items:center;gap:22px}.hiw-arrow{display:none}.hiw-step{max-width:340px}}
   .crumbs{display:flex;align-items:center;gap:14px;margin:8px 0 18px;flex-wrap:wrap}
   .backbtn{font-family:var(--disp);text-transform:uppercase;letter-spacing:.04em;font-weight:600;font-size:13px;border:1px solid var(--line2);background:var(--panel);color:var(--chalk);border-radius:9px;padding:9px 16px;cursor:pointer;transition:.15s}
   .backbtn:hover{border-color:var(--accent);color:var(--accent-text)}
@@ -340,7 +362,8 @@
   .swodk{display:flex;gap:7px;justify-content:center;margin-bottom:10px;flex-wrap:wrap}
   .swodkbtn{font-family:var(--mono);font-size:12px;letter-spacing:.05em;border:1px solid var(--line2);background:var(--panel);color:var(--muted);border-radius:8px;padding:6px 13px;cursor:pointer}
   .swodkbtn.on{border-color:var(--accent);background:rgba(242,181,0,.14);color:var(--accent-text);font-weight:700}
-  .swcardwrap{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .swcardwrap{flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  @media(min-width:720px){.swcard{max-width:640px;margin:0 auto}.swnav{max-width:640px;margin-left:auto;margin-right:auto}}
   body.swipemode .swnav{flex:0 0 auto;margin-top:12px}
   .mgrintro{font-size:13px;color:var(--muted);line-height:1.6;margin:2px 0 14px}
   .tagmgr{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}
@@ -521,6 +544,8 @@
   /* ===== v14: talk-first input (hero talk button, enter-style fill) ===== */
   .talkzone{display:flex;flex-direction:column;align-items:center;gap:9px;margin:2px 0 4px}
   .talkzone .talk{width:100%;max-width:540px;min-height:76px;justify-content:center;font-size:23px;letter-spacing:.07em;border:0;border-radius:16px;background:linear-gradient(150deg,#FFD84F,#F2B500 60%,#E2A800);color:#15130a;box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 12px 28px -10px rgba(242,181,0,.55);cursor:pointer}
+  .talkzone .talk.novoice,.swtalkzone .swrec.novoice{background:var(--panel);color:var(--muted);border:1.5px dashed var(--line2);box-shadow:none}
+  .talkzone .talk.novoice .dot,.swtalkzone .swrec.novoice .dot{background:var(--faint)}
   .talkzone .talk .dot{width:14px;height:14px;background:#15130a;opacity:.55}
   .talkzone .talk:hover{filter:brightness(1.06);border:0}
   .talkzone .talk.live{background:var(--panel);color:var(--chalk);box-shadow:0 0 0 2px var(--live),0 0 30px -4px rgba(226,72,61,.55)}
@@ -671,15 +696,150 @@
   .helppage li{color:var(--chalk);line-height:1.55;font-size:14.5px}
   .helppage li b{color:var(--accent-text)}
   .helppage .helpnote{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:12px 14px;color:var(--muted);font-size:13px;line-height:1.5}
-  #printSheet{display:none}</style>
+  #printSheet{display:none}
+  html{scroll-padding-top:96px}
+  @media(max-width:520px){html{scroll-padding-top:78px}}
 
+  /* ===== v20: game-day redesign — scoreboard header, drive bar, one hero ===== */
+  body{letter-spacing:.005em}
+  #stepText{font-size:12.5px;color:var(--faint);max-width:64ch;margin-top:2px}
+
+  /* schedule strip */
+  .games{gap:9px;margin:18px 0 6px}
+  .gtitle{letter-spacing:.2em}
+  .gchip{background:var(--panel);border-radius:10px;padding:8px 14px;font-size:12.5px;transition:border-color .15s,color .15s,background .15s}
+  .gchip.on{background:var(--accent);border-color:var(--accent);color:#15130a;font-weight:700}
+  .gchip.on .pc{color:#15130a;opacity:.7}
+  .gchip.on .gx{color:#15130a;opacity:.6}
+  .gchip.on .gx:hover{color:var(--live);opacity:1}
+  .gnew{border-radius:10px}
+
+  /* scoreboard game header */
+  .gamehead{position:relative;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line2);border-radius:14px;padding:15px 18px 17px;margin:16px 0 14px;overflow:hidden;box-shadow:0 1px 0 var(--edge) inset,0 16px 42px -20px rgba(0,0,0,.75)}
+  .gamehead::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,#FFD84F,var(--accent))}
+  .gh-top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding-left:6px}
+  .gh-kick{font-family:var(--mono);font-size:10px;letter-spacing:.26em;text-transform:uppercase;color:var(--accent-text)}
+  .gamehead #bannerName{font-family:var(--disp);font-weight:600;text-transform:uppercase;letter-spacing:.045em;font-size:21px;color:var(--chalk);line-height:1.15}
+  .gh-src{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--faint)}
+  .gh-drive{display:flex;align-items:center;gap:14px;margin-top:13px;padding-left:6px}
+
+  /* the drive bar — tagging progress as field position */
+  .drivefield{position:relative;display:block;flex:1;height:16px;border-radius:5px;border:1px solid var(--line2);overflow:visible;
+    background:
+      linear-gradient(90deg,rgba(242,181,0,.16) 0 3%,transparent 3% 97%,rgba(242,181,0,.16) 97%),
+      repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(244,247,241,.18) calc(10% - 1px) 10%),
+      var(--ink)}
+  .df-fill{position:absolute;display:block;left:0;top:0;bottom:0;width:0;border-radius:4px 0 0 4px;background:linear-gradient(90deg,rgba(242,181,0,.10),rgba(242,181,0,.38));transition:width .45s ease}
+  .df-ball{position:absolute;display:block;top:50%;left:0;width:12px;height:12px;transform:translate(-50%,-50%) rotate(45deg);border-radius:3px;background:linear-gradient(150deg,#FFD84F,var(--accent));box-shadow:0 0 10px rgba(242,181,0,.55);transition:left .45s ease}
+  .df-label{font-family:var(--mono);font-size:11.5px;color:var(--muted);white-space:nowrap;flex:0 0 auto}
+  .drivefield.sm{height:11px}
+  .drivefield.sm .df-ball{width:9px;height:9px}
+
+  /* one gold hero */
+  #startTagBar{margin:0 0 18px}
+  .starttag{font-size:20px;letter-spacing:.08em;padding:19px;border-radius:15px}
+  .starthint{margin-top:9px}
+
+  /* quiet clipboard drawers */
+  .dropsec{border-radius:15px}
+  .dropsec>summary{padding:16px 19px;font-size:16px}
+  .dropsec>summary .ds-chev{width:26px;height:26px;border-radius:8px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;font-size:11px;flex:0 0 auto}
+
+  /* play counter reads like a scoreboard */
+  .nav .pos{font-size:14px;letter-spacing:.05em;color:var(--muted)}
+  .nav .pos b{font-family:var(--disp);font-weight:700;font-size:27px;color:var(--accent-text);line-height:1;vertical-align:-3px;padding:0 2px}
+
+  /* calm export zone: gold lives on the button, not the box */
+  .exportbanner{border:1px solid var(--line2);box-shadow:0 1px 0 var(--edge) inset,0 18px 44px -20px rgba(0,0,0,.8)}
+
+  /* swipe mode */
+  body.swipemode #swipeView{background:var(--ink)}
+  .swcount{font-size:13px;letter-spacing:.06em;color:var(--muted)}
+  .swcount b{font-family:var(--disp);font-weight:700;font-size:27px;color:var(--accent-text);line-height:1;vertical-align:-3px;padding:0 2px}
+  .swnav{align-items:center;width:100%}
+  .swprog{flex:1;margin:0 8px;min-width:0}
+  .swodkbtn{padding:8px 15px;border-radius:9px}
+  .swprog .drivefield{width:100%}
+  .swprog-t{display:block;font-family:var(--mono);font-size:10.5px;color:var(--go);text-align:center;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* daylight mode variants for the new pieces */
+  body.theme-day .drivefield{background:
+      linear-gradient(90deg,rgba(200,150,10,.18) 0 3%,transparent 3% 97%,rgba(200,150,10,.18) 97%),
+      repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(28,36,32,.25) calc(10% - 1px) 10%),
+      #DFE4DA}
+  body.theme-day .gamehead #bannerName{color:var(--chalk)}
+
+  @media(max-width:600px){
+    .gamehead{padding:12px 13px 14px}
+    .gamehead #bannerName{font-size:16.5px}
+    .gh-src{flex-basis:100%;margin-left:0}
+    .gh-drive{gap:10px;margin-top:11px}
+    .df-label{font-size:10px}
+    .nav .pos b,.swcount b{font-size:22px}
+    .starttag{font-size:17px;padding:16px}
+  }
+
+  /* ===== v21: one view at a time — Swipe | Grid | Stats switcher ===== */
+  #viewswitch{display:flex;gap:9px;margin:0 0 20px}
+  .vsw{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:68px;padding:12px 8px;border-radius:14px;border:1px solid var(--line2);background:var(--panel);color:var(--muted);cursor:pointer;font-family:var(--disp);text-transform:uppercase;letter-spacing:.06em;font-weight:600;font-size:17px;line-height:1;transition:border-color .15s,color .15s,background .15s,transform .08s}
+  .vsw small{font-family:var(--mono);font-size:9.5px;letter-spacing:.03em;text-transform:none;font-weight:400;color:var(--faint);line-height:1.3}
+  .vsw:hover{border-color:var(--accent);color:var(--chalk)}
+  .vsw:active{transform:scale(.985)}
+  .vsw.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-text)}
+  .vsw.on small{color:var(--muted)}
+  .vsw-swipe{background:linear-gradient(150deg,#FFD84F,var(--accent) 60%,#E2A800);color:#15130a;border:0;box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 8px 20px -10px rgba(242,181,0,.5)}
+  .vsw-swipe small{color:rgba(21,19,10,.72)}
+  .vsw-swipe:hover{color:#15130a;filter:brightness(1.06)}
+
+  /* drawers become plain panels: the switcher is the label now */
+  .dropsec.as-panel{border:0;background:transparent;box-shadow:none;overflow:visible;margin:0}
+  .dropsec.as-panel>summary{display:none}
+  .dropsec.as-panel .dropbody{border-top:0;padding:0}
+
+  /* mic help tucked away until needed */
+  .michelp{margin-top:9px}
+  .michelp>summary{cursor:pointer;list-style:none;display:inline-block;font-family:var(--mono);font-size:11.5px;color:var(--faint);border-bottom:1px dashed var(--line2);padding-bottom:1px}
+  .michelp>summary::-webkit-details-marker{display:none}
+  .michelp>summary:hover{color:var(--muted);border-color:var(--accent)}
+  .michelp .micnote{margin-top:8px}
+
+  @media(max-width:600px){
+    #viewswitch{gap:7px}
+    .vsw{min-height:62px;font-size:15px;border-radius:12px}
+    .vsw small{font-size:8.5px}
+  }
+
+  /* ===== v22: live team sync — remote-change pulse ===== */
+  td.cellsync{animation:cellsync 1.4s ease}
+  @keyframes cellsync{0%{background:rgba(242,181,0,.4)}100%{background:transparent}}
+
+  .authcard{max-width:420px;text-align:left}
+  .authtag{color:var(--muted);font-size:14px;margin:6px 0 22px;text-align:center}
+  .authfields{display:flex;flex-direction:column;gap:4px}
+  .authlab{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin-top:12px}
+  .authinput{background:var(--panel2,#1B2421);color:var(--chalk,#EAEFEA);border:1px solid var(--line2,#324039);
+    border-radius:9px;padding:11px 12px;font:inherit;font-size:15px;width:100%}
+  .authinput:focus{outline:2px solid var(--accent,#F2B500);outline-offset:1px}
+  .authmsg{margin-top:16px;font-size:13.5px;line-height:1.5;color:var(--warn,#F2A341);
+    border:1px solid var(--warn,#F2A341);border-radius:9px;padding:10px 12px}
+  .authmsg.good{color:var(--go,#4FB477);border-color:var(--go,#4FB477)}
+  #authGo{margin-top:20px;width:100%}
+  #authGo[disabled]{opacity:.6;cursor:default}
+  .authalt{display:flex;justify-content:space-between;gap:12px;margin-top:14px}
+  .authlink{background:none;border:0;color:var(--muted,#8A9590);font:inherit;font-size:13px;cursor:pointer;padding:4px}
+  .authlink:hover{color:var(--accent,#F2B500)}
+  .subbanner{display:none;background:rgba(242,163,65,.12);border:1px solid var(--warn,#F2A341);
+    color:#E8CFA6;border-radius:10px;padding:10px 13px;margin:10px 0 0;font-size:13px;line-height:1.5}
+</style>
+</head>
+<body>
 <div class="wrap">
   <div class="appbar">
     <div class="brandrow"><div class="logo">SC</div><div class="brandtxt"><div class="bname">Snap Count</div><div class="btag" id="kicker">Voice Film Tagging</div></div></div>
     <div class="coachbox">
       <span class="coachlabel">Coach</span>
       <button id="coachBtn" class="coachbtn"><span id="coachName">Coach 1</span><span class="chev">&#9660;</span></button>
-      <button id="gearBtn" class="gearbtn" title="Settings">&#9881;</button>
+      <button id="gearBtn" class="gearbtn" title="Settings" aria-label="Settings">&#9881;</button>
       <div id="coachMenu" class="coachmenu" style="display:none"></div>
       <div id="settingsMenu" class="settingsmenu" style="display:none"></div>
     </div>
@@ -689,7 +849,7 @@
     <span id="saveStatus">Loading...</span>
     <button id="btnBackup" style="display:none">Back up now</button>
     <button id="btnRestore" style="display:none">Restore backup</button>
-    <button id="btnSync" style="display:none">Sync</button>
+    <button id="btnSync">Team sync</button>
     <button id="btnGuide" style="display:none">Guide</button>
     <button id="themeQuick" style="display:none" title="Toggle daylight / night theme">&#9728; Day</button>
     <button id="btnSaveFile">Download season backup</button>
@@ -697,6 +857,7 @@
     <button id="btnFolder" style="display:none">Open data folder</button>
     <span id="backupStatus"></span>
     <span id="syncBadge"></span>
+    <span id="hudlSyncBadge" class="hsyncbadge" style="display:none"></span>
   </div>
   <div id="backupPanel" style="display:none"></div>
   <div id="syncPanel" style="display:none"></div>
@@ -705,7 +866,7 @@
     <div class="home">
       <div class="hlogo">SC</div>
       <div class="hname">Snap Count</div>
-      <div class="htag">What if breaking down film took minutes, not hours?</div>
+      <h1 class="htag">What if breaking down film took minutes, not hours?</h1>
       <div class="hsub">Pick a side to begin. Tag film by voice in your program&rsquo;s language, then read your tendencies and export straight back to Hudl.</div>
       <div class="sidecards">
         <button class="sidecard off" id="cardOff" type="button">
@@ -724,6 +885,16 @@
         </button>
       </div>
       <div class="hhint">Two focused categories on each side &middot; everything autosaves on this device.</div>
+      <div class="howitworks">
+        <div class="hiw-title">How it works</div>
+        <div class="hiw-steps">
+          <div class="hiw-step"><div class="hiw-n">1</div><div class="hiw-t">Upload your Hudl export</div><div class="hiw-d">One file sets up your columns &amp; terms for the whole season. You only do it once.</div></div>
+          <div class="hiw-arrow">&rarr;</div>
+          <div class="hiw-step"><div class="hiw-n">2</div><div class="hiw-t">Talk through each play</div><div class="hiw-d">Say it the way you already call it on the sideline &mdash; Snap Count fills the columns for you.</div></div>
+          <div class="hiw-arrow">&rarr;</div>
+          <div class="hiw-step"><div class="hiw-n">3</div><div class="hiw-t">Export straight back to Hudl</div><div class="hiw-d">Download a file, import it in Hudl, and every tag lands right where it belongs.</div></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -755,6 +926,7 @@
       </div>
       <button class="bigupload" id="mgateUpload">&#x2B06; Upload Template (Full Season)</button>
       <div class="gatehint">CSV or Excel. Games unlock once this is loaded.</div>
+      <div class="hint statusmsg" id="mgateStatus" data-default="" style="display:none"></div>
       <button class="samplebtn" id="mgateSample">Or load a sample game to explore the tools first</button>
     </div>
   </div>
@@ -779,17 +951,22 @@
       </div>
       <button class="bigupload" id="ggateUpload">&#x2B06; Upload Game Export</button>
       <div class="gatehint">CSV or Excel.</div>
+      <div class="hint statusmsg" id="ggateStatus" data-default="" style="display:none"></div>
     </div>
   </div>
 
   <!-- WORKBENCH -->
   <div id="work" style="display:none">
-    <div class="banner"><span class="tag">Tagging</span><b id="bannerName"></b><span class="src" id="bannerSrc"></span></div>
-    <div id="tagview">
-    <div id="startTagBar">
-      <button class="starttag" id="startTag">&#9658; Start tagging &mdash; play by play</button>
-      <div class="starthint">One play at a time, built for talking. The drawers below hold the full grid and your quick stats.</div>
+    <div class="gamehead">
+      <div class="gh-top"><span class="gh-kick">Now tagging</span><b id="bannerName"></b><span class="gh-src" id="bannerSrc"></span></div>
+      <div class="gh-drive"><span class="drivefield" id="driveFieldMain"><i class="df-fill"></i><b class="df-ball"></b></span><span class="df-label" id="driveLabelMain"></span></div>
     </div>
+    <div id="viewswitch" role="tablist" aria-label="How to view your plays">
+      <button class="vsw vsw-swipe" id="vswSwipe" type="button">&#9658; Swipe<small>tag one play at a time</small></button>
+      <button class="vsw" id="vswGrid" data-view="grid" type="button">Grid<small>every play in a table</small></button>
+      <button class="vsw" id="vswStats" data-view="stats" type="button">Stats<small>tendencies at a glance</small></button>
+    </div>
+    <div id="tagview">
     <div id="gridTag">
     <details class="dropsec" id="gridWrap">
       <summary><span class="ds-chev">▸</span> Full game grid <span class="ds-sub">view &amp; edit every play</span></summary>
@@ -812,8 +989,8 @@
       <label class="hands"><input type="checkbox" id="handsfree" /> Hands-free</label>
       <div class="typebar"><span class="orlab">or type it</span><div class="entry"><input id="utter" placeholder="Type the play — or a command like “jump to play 12”" autocomplete="off" /><button id="logbtn" title="Fill play">&#9166;</button></div></div>
     </div>
-    <div class="micnote">No mic in this preview? Tap the box and use your device&rsquo;s dictation &mdash; <b>Windows: Win + H</b> &middot; <b>Mac: double-tap Fn</b> &middot; <b>iPhone/iPad: tap the mic key on the on-screen keyboard</b> &mdash; or open the downloaded app, where the mic works normally.</div>
-    <div class="hint" id="status"><b>Tip:</b> anything it can't match drops into the <b>UNRECOGNIZED</b> column and flags the play with a <b>!</b> so you can fix it before moving on.</div>
+    <details class="michelp"><summary>Mic not working?</summary><div class="micnote">Tap the text box and use your device&rsquo;s own dictation instead &mdash; <b>Windows: Win + H</b> &middot; <b>Mac: double-tap Fn</b> &middot; <b>iPhone/iPad: tap the mic key on your keyboard</b>.</div></details>
+    <div class="hint statusmsg" id="status"><b>Tip:</b> anything it can't match drops into the <b>UNRECOGNIZED</b> column and flags the play with a <b>!</b> so you can fix it before moving on.</div>
 
     </div><!-- /console -->
 
@@ -853,6 +1030,34 @@
   <input type="file" id="vocabFile" accept=".json" style="display:none" />
   <input type="file" id="projFile" accept=".json" style="display:none" />
   <input type="file" id="coachFile" accept=".json" style="display:none" />
+  <div id="authScreen" class="welcome" style="display:none">
+    <div class="wcard authcard">
+      <div class="wlogo">SC</div>
+      <div class="wname">Snap Count</div>
+      <div class="authtag" id="authTag">Sign in to pick up where you left off.</div>
+      <div class="authfields">
+        <label class="authlab" for="authEmail">Email</label>
+        <input id="authEmail" class="authinput" type="email" autocomplete="email" />
+        <label class="authlab" for="authPass">Password</label>
+        <input id="authPass" class="authinput" type="password" autocomplete="current-password" />
+        <div id="authNewFields" style="display:none">
+          <label class="authlab" for="authTeam">Team name</label>
+          <input id="authTeam" class="authinput" type="text" placeholder="e.g. Northside High" />
+          <label class="authlab" for="authKind">Who's using it</label>
+          <select id="authKind" class="authinput">
+            <option value="solo">Just me</option>
+            <option value="program">My whole coaching staff</option>
+          </select>
+        </div>
+      </div>
+      <div id="authMsg" class="authmsg" style="display:none"></div>
+      <button id="authGo" class="wbtn">Sign in</button>
+      <div class="authalt">
+        <button id="authSwitch" class="authlink" type="button">Create an account</button>
+        <button id="authForgot" class="authlink" type="button">Forgot password</button>
+      </div>
+    </div>
+  </div>
   <div id="welcome" class="welcome" style="display:none">
     <div class="wcard">
       <div class="wlogo">SC</div>
@@ -911,7 +1116,7 @@ const SEED_VOCAB={off_self:`# OUR offense's names\n2x2 / two by two / deuce -> D
 function freshP(){const o={};Object.keys(META).forEach(k=>{o[k]={master:{uploaded:false,columns:[],known:{},numeric:{},obj:{},source:''},vocab:SEED_VOCAB[k],games:[],ag:-1};});return o;}
 function newGame(week,name){return{week:+week||1,name:name||'Game',source:'',uploaded:false,plays:[],cursor:0,film:null};}
 let coaches={},activeCoach=null;let P,side,active,lastSub,listening=false,parsing=false,uploadTarget='master';
-function defaultSettings(){return{defaultMode:'last',handsfree:false,cloudBooster:true,aiAssist:true,confirmExport:false,contrast:false,autoDD:true,carryForward:false,soundAlike:true,datasetOnly:true,lockStructure:true,theme:'chalk'};}
+function defaultSettings(){return{defaultMode:'last',handsfree:false,cloudBooster:false,aiAssist:true,confirmExport:false,contrast:false,autoDD:true,carryForward:false,soundAlike:true,datasetOnly:true,lockStructure:true,theme:'chalk',swipeAutoAdvance:true,hudlSync:false};}
 function newCoach(name){const id='c'+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);coaches[id]={name:name||'New Coach',P:freshP(),side:'offense',active:'off_self',lastSub:{offense:'off_self',defense:'def_self'},settings:defaultSettings(),tutorialSeen:false};return id;}
 function loadCoach(id){if(!coaches[id])return;activeCoach=id;const c=coaches[id];P=c.P;side=c.side;active=c.active;lastSub=c.lastSub;}
 function syncCoach(){const c=coaches[activeCoach];if(c){c.side=side;c.active=active;c.lastSub=lastSub;}}
@@ -1071,7 +1276,7 @@ function renderGames(){
     if(g.week!==curWk){curWk=g.week;const d=document.createElement('span');d.className='wkdiv';d.textContent='Wk '+g.week;box.appendChild(d);}
     const on=i===C().ag;const b=document.createElement('button');b.className='gchip'+(on?' on':'');
     b.innerHTML=`${esc(g.name)} <span class="pc">${g.uploaded?'('+g.plays.length+')':'\u00b7'}</span>`;b.onclick=()=>{C().ag=i;refreshAll();};
-    if(on){const x=document.createElement('button');x.className='gx';x.textContent='\u00d7';x.onclick=ev=>{ev.stopPropagation();if(confirm('Remove Wk'+g.week+' '+g.name+'?')){C().games.splice(i,1);C().ag=C().games.length?Math.min(i,C().games.length-1):-1;refreshAll();}};b.appendChild(x);}box.appendChild(b);});
+    if(on){const x=document.createElement('button');x.className='gx';x.textContent='\u00d7';x.title='Remove this game';x.setAttribute('aria-label','Remove Wk'+g.week+' '+g.name);x.onclick=ev=>{ev.stopPropagation();if(confirm('Remove Wk'+g.week+' '+g.name+'?')){C().games.splice(i,1);C().ag=C().games.length?Math.min(i,C().games.length-1):-1;refreshAll();}};b.appendChild(x);}box.appendChild(b);});
   const nb=document.createElement('button');nb.className='gnew';nb.textContent=isScout(active)?'+ Add opponent film':'+ Add week';nb.onclick=()=>openNew();box.appendChild(nb);
   const em=document.createElement('button');em.className='editmaster';em.textContent='Re-load season';em.title='Replace this category\u2019s season columns/terms';em.onclick=()=>{if(confirm('Re-load the season master for '+META[active].pre+': '+META[active].label+'? Keeps your games but replaces columns & learned terms.')){uploadTarget='master';$('file').click();}};box.appendChild(em);
 }
@@ -1083,14 +1288,16 @@ function setProfile(k){active=k;side=META[k].side;lastSub[side]=k;workView='tag'
 
 function refreshAll(){syncCoach();scheduleSave();renderCoach();
   if(typeof navScreen!=='undefined'){if(navScreen==='home'){applyAccent('offense');renderHome();return;}if(navScreen==='sub'){applyAccent();renderSub();return;}}
-  applyAccent();renderCrumbs();renderStepper();
+  applyAccent();renderCrumbs();renderStepper();if(typeof maybeShowTour==='function')maybeShowTour();
   const me=META[active],full=`${me.pre}: ${me.label}`;$('kicker').textContent='Film Room · '+full;renderTabs();
-  if(!M().uploaded){['games','newform','emptyGames','ggate','work'].forEach(id=>$(id).style.display='none');$('mgate').style.display='block';$('mgateName').textContent=full;return;}
-  $('mgate').style.display='none';$('games').style.display='flex';renderGames();
+  if(!M().uploaded){['games','newform','emptyGames','ggate','work'].forEach(id=>$(id).style.display='none');$('mgate').style.display='block';$('mgateName').textContent=full;$('stepText').style.display='';$('stepper').style.display='';return;}
+  $('mgate').style.display='none';clearGateStatus('mgateStatus');$('games').style.display='flex';renderGames();
   const g=G();$('emptyGames').style.display=C().games.length?'none':'block';
-  if(!g){$('ggate').style.display='none';$('work').style.display='none';return;}
-  if(!g.uploaded){$('ggate').style.display='block';$('work').style.display='none';$('ggateName').textContent=`${full} — Wk${g.week} ${g.name}`;return;}
-  $('ggate').style.display='none';$('work').style.display='block';
+  if(!g){$('ggate').style.display='none';$('work').style.display='none';$('stepText').style.display='';$('stepper').style.display='';return;}
+  if(!g.uploaded){$('ggate').style.display='block';$('work').style.display='none';$('ggateName').textContent=`${full} — Wk${g.week} ${g.name}`;$('stepText').style.display='';$('stepper').style.display='';return;}
+  $('stepText').style.display='none';$('stepper').style.display='none';
+  skipCursorScroll=$('work').style.display!=='block';
+  $('ggate').style.display='none';clearGateStatus('ggateStatus');$('work').style.display='block';
   $('bannerName').textContent=`${full.toUpperCase()} · WK${g.week} ${g.name.toUpperCase()}`;$('bannerSrc').textContent=g.source?('from '+g.source):'';
   $('vocab').value=C().vocab;renderCols();renderLearned();renderHead();renderBody();renderNav();renderObj();restoreFilm();updateWarn();applyView();
 }
@@ -1181,8 +1388,8 @@ function renderNav(){const g=G(),n=g.plays.length;$('posNow').textContent=n?g.cu
 function objVal(cn){const g=G(),col=M().obj[cn],p=g.plays[g.cursor];return col&&p?(p[col]??''):'';}
 function renderObj(){const order=[["play","#"],["odk","O/D/K"],["dndist","DN & DIST"],["hash","HASH"],["yard","YARD LN"],["type","PLAY TYPE"],["result","RESULT"],["gain","GN/LS"]];
   const box=$('objcard');box.innerHTML='';const _m=M();order.forEach(([key,lab])=>{if(key==='dndist'){if(isHidden(_m,_m.obj.dn)&&isHidden(_m,_m.obj.dist))return;}else{const _oc=_m.obj[key];if(_oc&&isHidden(_m,_oc))return;}let v;if(key==="dndist"){const d=objVal("dn"),di=objVal("dist");v=(d||di)?((d||'?')+' & '+(di||'?')):'';}else v=objVal(key);const el=document.createElement('div');el.className='obj'+(v?'':' miss');el.innerHTML=`<div class="k">${lab}</div><div class="v">${v?esc(v):'\u2014'}</div>`;box.appendChild(el);});if(typeof renderQuickChips==='function'&&workView!=='analytics'){if(typeof swipeOn!=='undefined'&&swipeOn){renderSwipe();}else{renderQuickChips();renderLiveTend();}}}
-$('prev').onclick=()=>{const g=G();const i=odkStep(g,M(),g.cursor,-1);if(i>=0){g.cursor=i;renderNav();renderObj();renderBody();updateWarn();}};
-$('next').onclick=()=>{const g=G();const i=odkStep(g,M(),g.cursor,1);if(i>=0){g.cursor=i;applyCarry(g.cursor);renderNav();renderObj();renderBody();updateWarn();}};
+$('prev').onclick=()=>{noteActivity();const g=G();const i=odkStep(g,M(),g.cursor,-1);if(i>=0){g.cursor=i;renderNav();renderObj();renderBody();updateWarn();}};
+$('next').onclick=()=>{noteActivity();const g=G();const i=odkStep(g,M(),g.cursor,1);if(i>=0){g.cursor=i;applyCarry(g.cursor);renderNav();renderObj();renderBody();updateWarn();}};
 function structureLocked(){return SETT('lockStructure')!==false;}
 function renderLockRow(){const el=$('lockRow');if(!el)return;const locked=structureLocked();const dn=dupTerms(M()).length;
   el.innerHTML='<span class="lk">'+(locked?'\u{1F512} Columns are protected so you don\u2019t delete one by accident \u2014 you can still add tags anytime.':'\u{1F513} Editing on \u2014 you can delete columns now. Turn protection back on when you\u2019re done.')+'</span>'
@@ -1195,9 +1402,9 @@ function addColumn(){const m=M();const ui=m.columns.findIndex(c=>c.name===UNREC)
 function addTagToColumn(col,p){const v=prompt('New tag for \u201c'+col+'\u201d:');if(v==null)return;const val=addKnownTag(col,v);if(!val)return;if(p){pushUndo();p[col]=val;if(p._prov)p._prov[col]='manual';p._flag=hasUnrec(p);}if(typeof renderCols==='function')renderCols();renderObj();renderBody();if(typeof updateWarn==='function')updateWarn();scheduleSave();flash('Added \u201c'+val+'\u201d to '+col);}
 function renderCols(){const m=M(),box=$('cols');if(!box)return;const locked=structureLocked();renderLockRow();
   const cards=m.columns.map((c,i)=>{if(c.name===UNREC||c.name===NOTES||c.name===m.obj.play)return '';const vals=m.known[c.name]||[];const cap=50;const shown=vals.slice(0,cap);
-    const chips=shown.map((v,vi)=>'<span class="tagchip">'+esc(v)+'<button class="x" data-col="'+esc(c.name)+'" data-vi="'+vi+'" title="Remove">\u00d7</button></span>').join('')||'<span class="tagnone">No tags yet \u2014 add one below</span>';
+    const chips=shown.map((v,vi)=>'<span class="tagchip">'+esc(v)+'<button class="x" data-col="'+esc(c.name)+'" data-vi="'+vi+'" title="Remove" aria-label="Remove tag '+esc(v)+'">\u00d7</button></span>').join('')||'<span class="tagnone">No tags yet \u2014 add one below</span>';
     const more=vals.length>cap?'<div class="tagmore">+'+(vals.length-cap)+' more</div>':'';
-    const del=locked?'':'<button class="delcol" data-delcol="'+i+'" title="Delete this column">\u00d7</button>';
+    const del=locked?'':'<button class="delcol" data-delcol="'+i+'" title="Delete this column" aria-label="Delete column '+esc(c.name)+'">\u00d7</button>';
     return '<div class="tagcard"><div class="tagcard-h"><span class="tagcard-name">'+esc(c.name)+'</span><span class="tagcard-ct">'+vals.length+' tag'+(vals.length===1?'':'s')+'</span>'+del+'</div><div class="tagchips">'+chips+'</div>'+more+'<div class="tagadd"><input class="tagaddinput" data-col="'+esc(c.name)+'" placeholder="Add a tag\u2026"/><button class="tagaddbtn" data-col="'+esc(c.name)+'">Add</button></div></div>';}).join('');
   box.innerHTML=cards+'<div class="tagcard addcard"><button id="addColBtn">+ Add a new column</button></div>';
   const ab=$('addColBtn');if(ab)ab.onclick=addColumn;
@@ -1211,6 +1418,7 @@ $('vocab').oninput=e=>{C().vocab=e.target.value;scheduleSave();};
 function renderLearned(){}
 function renderHead(){const m=M();$('head').innerHTML='<th class="num">#</th>'+visibleCols(m).map(c=>`<th class="${c.name===UNREC?'unrec':(c.name===NOTES?'notes':'')}">${esc(c.name)}</th>`).join('')+'<th></th>';}
 let needsOnly=false;
+let skipCursorScroll=false;
 let odkFilter='all';
 function odkColName(m){return (m&&m.obj&&m.obj.odk)||'';}
 function odkOf(m,p){const c=odkColName(m);if(!c)return '';const v=String((p&&p[c])||'').trim().toUpperCase();if(!v)return '';if(v[0]==='O')return 'O';if(v[0]==='D')return 'D';if(v[0]==='K'||v[0]==='P'||v[0]==='S')return 'K';return '';}
@@ -1229,12 +1437,17 @@ function renderBody(){const g=G(),m=M(),b=$('body'),cols=visibleCols(m);renderGr
   if(needsOnly&&!data.length){b.innerHTML='<tr><td class="num"></td><td colspan="'+(cols.length+1)+'" style="padding:14px;color:var(--muted)">Nothing needs review \u2014 every play is confirmed. \u2713</td></tr>';return;}
   data.forEach(({row,ri})=>{const tr=document.createElement('tr');const na=needsAttention(row,m);tr.className=(ri===g.cursor?'cursor ':'')+(row._flag?'flag ':'')+(na?'attn':'');let html=`<td class="num">${row._flag?'\u26a0':(na?'\u25cf':'')}${ri+1}</td>`;
     cols.forEach(c=>{const pc=provClass(row,c.name);const tip=pc==='conf-fuzzy'?' title="Sound-alike guess \u2014 click to confirm or fix"':pc==='conf-cloud'?' title="AI guess \u2014 click to confirm or fix"':'';const _lst=(isSubjCol(m,c.name)&&(m.known[c.name]||[]).length)?' list="'+cssId(c.name)+'"':'';html+=`<td class="${c.name===UNREC?'unrec':''} ${pc}"><input value="${esc(row[c.name]??'')}" data-ri="${ri}" data-c="${esc(c.name)}"${tip}${_lst}/></td>`;});
-    html+=`<td class="rowact">${na?`<button class="ok2" data-ok="${ri}" title="Mark this play reviewed">\u2713</button>`:''}<button class="del" data-del="${ri}">\u00d7</button></td>`;tr.innerHTML=html;b.appendChild(tr);});
+    html+=`<td class="rowact">${na?`<button class="ok2" data-ok="${ri}" title="Mark this play reviewed">\u2713</button>`:''}<button class="del" data-del="${ri}" title="Delete this play" aria-label="Delete play ${ri+1}">\u00d7</button></td>`;tr.innerHTML=html;b.appendChild(tr);});
   let _dls='';cols.forEach(c=>{if(isSubjCol(m,c.name)&&(m.known[c.name]||[]).length){_dls+='<datalist id="'+cssId(c.name)+'">'+(m.known[c.name]||[]).slice(0,200).map(v=>'<option value="'+esc(v)+'"></option>').join('')+'</datalist>';}});let _dlb=$('gridDL');if(!_dlb){_dlb=document.createElement('div');_dlb.id='gridDL';_dlb.style.display='none';($('gridTag')||b).appendChild(_dlb);}_dlb.innerHTML=_dls;
   b.querySelectorAll('input').forEach(inp=>{inp.oninput=e=>{const ri=+e.target.dataset.ri,col=e.target.dataset.c;const p=g.plays[ri];p[col]=e.target.value;if(p._prov&&p._prov[col])p._prov[col]='manual';const td=e.target.closest('td');if(td)td.classList.remove('conf-fuzzy','conf-cloud');if(ri===g.cursor)renderObj();scheduleSave();};inp.onfocus=e=>{const ri=+e.target.dataset.ri;if(ri!==g.cursor){g.cursor=ri;renderNav();renderObj();updateWarn();renderBody();}};});
   b.querySelectorAll('[data-ok]').forEach(btn=>btn.onclick=()=>{const i=+btn.dataset.ok;pushUndo();const p=g.plays[i];confirmRow(p);if(p._flag&&!(String(p[UNREC]||'').trim()))p._flag=false;renderBody();renderGridTools();updateWarn();scheduleSave();});
   b.querySelectorAll('.del').forEach(btn=>btn.onclick=()=>{const i=+btn.dataset.del;pushUndo();g.plays.splice(i,1);if(g.cursor>=g.plays.length)g.cursor=Math.max(0,g.plays.length-1);renderBody();renderNav();renderObj();renderTabs();renderGames();updateWarn();});
-  const cr=b.querySelector('tr.cursor');if(cr)cr.scrollIntoView({block:'nearest'});}
+  const cr=b.querySelector('tr.cursor');if(cr){if(skipCursorScroll)skipCursorScroll=false;else cr.scrollIntoView({block:'nearest'});}updateDriveBars();}
+function updateDriveBars(){const el=$('driveFieldMain');if(!el)return;const g=G(),m=M();const lab=$('driveLabelMain');
+  const n=(g&&g.plays.length)||0;const done=n?g.plays.filter(p=>isPlayTagged(m,p)).length:0;const pct=n?Math.round(100*done/n):0;
+  const f=el.querySelector('.df-fill'),ball=el.querySelector('.df-ball');
+  if(f)f.style.width=pct+'%';if(ball)ball.style.left=pct+'%';
+  if(lab)lab.textContent=n?(pct===100?('Drive complete — all '+n+' plays tagged'):(done+' of '+n+' plays tagged')):'';}
 
 /* warning */
 function updateWarn(){const g=G(),p=g&&g.plays[g.cursor];const u=p&&p[UNREC]&&String(p[UNREC]).trim();
@@ -1344,40 +1557,113 @@ async function logCurrent(){const g=G();const _u=activeUtterEl();let txt=_u.valu
   if(leftover){play[UNREC]=(play[UNREC]?play[UNREC]+'; ':'')+leftover;play._flag=true;
     setStatus('');renderBody();renderNav();renderObj();updateWarn();}
   else{play._flag=false;
-    if(filled>0){const _ni=curStep(g,M(),g.cursor,1);if(_ni>=0){autoNextDD(g.cursor);g.cursor=_ni;applyCarry(g.cursor);setStatus('Got '+filled+(filled===1?' value':' values')+' \u2014 on to play '+(g.cursor+1)+'.');}else {setStatus('Filled the last play. Review and export.');forceBackup=true;}}
+    if(filled>0){const swHold=(typeof swipeOn!=='undefined'&&swipeOn)&&curSettings().swipeAutoAdvance===false;
+      if(swHold){setStatus('Got '+filled+(filled===1?' value':' values')+' \u2014 tap Next when you\u2019re ready.');}
+      else{const _ni=curStep(g,M(),g.cursor,1);if(_ni>=0){autoNextDD(g.cursor);g.cursor=_ni;applyCarry(g.cursor);setStatus('Got '+filled+(filled===1?' value':' values')+' \u2014 on to play '+(g.cursor+1)+'.');}else {setStatus('Filled the last play. Review and export.');forceBackup=true;}}}
     else setStatus('Didn\u2019t catch a column value \u2014 try down &amp; distance, hash, formation, result, or gain.');
     renderBody();renderNav();renderObj();updateWarn();}
   parsing=false;$('logbtn').disabled=false;$('logbtn').textContent='⏎';if(filled>0){_bkCount++;if(_bkCount%15===0)forceBackup=true;}activeUtterEl().focus();scheduleSave();
   if(listening&&$('handsfree').checked&&!leftover)startMic();}
-function setStatus(msg,err){const s=$('status');if(!msg){s.innerHTML='<b>Tip:</b> anything it can\u2019t match drops into the <b>UNRECOGNIZED</b> column and flags the play with a <b>!</b> so you can fix it before moving on.';s.className='hint';return;}s.innerHTML=msg;s.className='hint'+(err?' err':'');}
+function ancestorsVisible(el){let n=el.parentElement;while(n&&n!==document.body){if(n.style&&n.style.display==='none')return false;n=n.parentElement;}return true;}
+function clearGateStatus(id){const s=$(id);if(s){s.innerHTML='';s.style.display='none';s.className='hint statusmsg';}}
+function setStatus(msg,err){document.querySelectorAll('.statusmsg').forEach(s=>{const hasDefault=s.hasAttribute('data-default');
+  if(!msg){if(hasDefault){const d=s.getAttribute('data-default')||'';s.innerHTML=d;s.className='hint statusmsg';s.style.display=d?'':'none';}
+    else{s.innerHTML='<b>Tip:</b> anything it can\u2019t match drops into the <b>UNRECOGNIZED</b> column and flags the play with a <b>!</b> so you can fix it before moving on.';s.className='hint statusmsg';}
+    return;}
+  if(!ancestorsVisible(s))return;
+  s.innerHTML=msg;s.className='hint statusmsg'+(err?' err':'');s.style.display='';});}
 
 /* film */
 function restoreFilm(){}
 
 /* speech */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let recog=null;
+/* ===== auto-pause recording when nothing is happening =====================
+   If a coach steps away or the film sits idle, recording would otherwise run
+   the whole time and capture dead air. After IDLE_PAUSE_MS with no play
+   movement, recording stops on its own; the next play movement starts it
+   again. Change the threshold here — it is not repeated anywhere else. */
+const IDLE_PAUSE_MS=12000;
+/* "Activity" is a coach moving through plays, from any source: the Hudl
+   remote, the on-screen next/prev/log buttons, or the app's own keyboard
+   equivalents. Talking is deliberately NOT activity — but see SPEECH_GRACE_MS,
+   which stops a pause landing in the middle of a sentence. Reconnect and
+   status traffic never reaches here, so waking up idle can't fake activity. */
+const SPEECH_GRACE_MS=2000;
+let _idleTimer=null,_idlePaused=false,_lastVoiceAt=0;
+function idlePaused(){return _idlePaused;}
+function clearIdleTimer(){if(_idleTimer){clearTimeout(_idleTimer);_idleTimer=null;}}
+function armIdleTimer(ms){clearIdleTimer();if(!listening)return;_idleTimer=setTimeout(idlePauseNow,ms==null?IDLE_PAUSE_MS:ms);}
+function idlePauseNow(){_idleTimer=null;if(!listening)return;
+  /* Never cut someone off mid-sentence: if words are still arriving, wait
+     for the thought to finish rather than committing half a call. */
+  if(Date.now()-_lastVoiceAt<SPEECH_GRACE_MS){armIdleTimer(SPEECH_GRACE_MS);return;}
+  /* Stop through the normal path so anything already said is committed
+     exactly as if the coach had pressed next — starting the mic clears the
+     buffer, so pausing any other way would throw their words away. */
+  stopMic();_idlePaused=true;updateHudlBadge();}
+/* Call on any real play movement. resumeIfPaused=false when the caller starts
+   the mic itself (the remote and the Space toggle already do), so we never
+   start it twice. */
+function noteActivity(resumeIfPaused){
+  const wasPaused=_idlePaused;_idlePaused=false;
+  if(wasPaused&&resumeIfPaused!==false&&!listening){
+    try{const g=G();if(navScreen==='work'&&micAvailable()&&g&&g.uploaded&&g.plays.length)startMic();}catch(e){}
+  }
+  armIdleTimer();
+  if(wasPaused)updateHudlBadge();}
 let voiceBuf='';function activeLiveEl(){return (swipeOn&&$('swLive'))?$('swLive'):$('talkLive');}function clearVoiceUI(){voiceBuf='';const a=$('talkLive');if(a)a.textContent='';const b=$('swLive');if(b)b.textContent='';}
 const CapSR=(window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.SpeechRecognition)||null;
+function micAvailable(){return !!(SR||CapSR);}
 let finishTimer=null;
 function finishVoice(){if(parsing){setTimeout(finishVoice,500);return;}const t=voiceBuf.trim();if(!t)return;voiceBuf='';const _lv=activeLiveEl();if(_lv)_lv.textContent='';activeUtterEl().value=t;logCurrent();}
-if(SR){recog=new SR();recog.lang='en-US';recog.interimResults=true;recog.continuous=false;recog.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;voiceBuf=t.trim();const _lv=activeLiveEl();if(_lv)_lv.textContent=voiceBuf;};
-  recog.onend=()=>{if(listening){listening=false;setMic(false);}if(finishTimer){clearTimeout(finishTimer);finishTimer=null;}finishVoice();};
-  recog.onerror=ev=>{listening=false;setMic(false);if(ev.error==='not-allowed'||ev.error==='service-not-allowed')setStatus('Mic blocked here. Use OS dictation \u2014 click the box, then <b>Win + H</b> / <b>double-tap Fn</b>.',true);};}
-function setMic(on){listening=on;$('talk').classList.toggle('live',on);$('talktext').textContent=on?'Listening\u2026 tap to stop':'Start talking';const sr=$('swRec');if(sr){sr.classList.toggle('live',on);const l=sr.querySelector('.swreclbl');if(l)l.textContent=on?'Listening\u2026':'Record';}}
+if(SR){recog=new SR();recog.lang='en-US';recog.interimResults=true;recog.continuous=false;recog.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;voiceBuf=t.trim();_lastVoiceAt=Date.now();const _lv=activeLiveEl();if(_lv)_lv.textContent=voiceBuf;};
+  recog.onstart=()=>{clearMicWait();setMic(true);};
+  recog.onend=()=>{clearMicWait();setMic(false);if(finishTimer){clearTimeout(finishTimer);finishTimer=null;}finishVoice();};
+  recog.onerror=ev=>{clearMicWait();setMic(false);
+    if(ev.error==='not-allowed'||ev.error==='service-not-allowed')
+      setStatus('Snap Count needs your microphone. Click the microphone icon in your browser\u2019s address bar and choose <b>Allow</b>, then try again.',true);};}
+function setMic(on){listening=on;
+  /* The idle countdown lives exactly as long as the mic does. */
+  if(on){_idlePaused=false;armIdleTimer();}else{clearIdleTimer();}
+  $('talk').classList.toggle('live',on);$('talk').classList.toggle('novoice',!on&&!micAvailable());$('talktext').textContent=on?'Listening\u2026 tap to stop':(micAvailable()?'Start talking':'Tap here to type instead');const sr=$('swRec');if(sr){sr.classList.toggle('live',on);sr.classList.toggle('novoice',!on&&!micAvailable());const l=sr.querySelector('.swreclbl');if(l)l.textContent=on?'Listening\u2026':(micAvailable()?'Talk':'Type instead');}}
+if(!micAvailable())setMic(false);
+/* Chrome does not hand over the microphone the instant it is asked for: on the
+   first use it shows a permission prompt and waits for the coach. Until this
+   was added, the app flipped straight to "Listening..." while that prompt was
+   still sitting there unanswered — so a coach would call a whole play into a
+   microphone that was never running, and (once auto-pause existed) watch it
+   "pause" a recording that had never started. Nothing is claimed now until the
+   browser confirms the microphone is actually live. */
+let micStarting=false,_micWaitTimer=null;
+function micActive(){return listening||micStarting;}
+function setMicLabel(main,swipe){
+  const t=$('talktext');if(t)t.textContent=main;
+  const sr=$('swRec');if(sr){const l=sr.querySelector('.swreclbl');if(l)l.textContent=swipe;}}
+function clearMicWait(){micStarting=false;if(_micWaitTimer){clearTimeout(_micWaitTimer);_micWaitTimer=null;}}
+
 function _capBegin(){try{CapSR.removeAllListeners&&CapSR.removeAllListeners();}catch(e){}
-  try{CapSR.addListener('partialResults',d=>{const t=(d&&d.matches&&d.matches[0])||'';if(t){voiceBuf=t;const _lv=activeLiveEl();if(_lv)_lv.textContent=t;}});}catch(e){}
+  try{CapSR.addListener('partialResults',d=>{const t=(d&&d.matches&&d.matches[0])||'';if(t){voiceBuf=t;_lastVoiceAt=Date.now();const _lv=activeLiveEl();if(_lv)_lv.textContent=t;}});}catch(e){}
   CapSR.start({language:'en-US',maxResults:1,partialResults:true,popup:false}).then(r=>{const t=(r&&r.matches&&r.matches[0])||'';if(t)voiceBuf=t;if(listening)setMic(false);if(finishTimer){clearTimeout(finishTimer);finishTimer=null;}finishVoice();}).catch(()=>{setMic(false);});}
 function startMic(){
   if(CapSR){clearVoiceUI();activeUtterEl().value='';setMic(true);
     if(CapSR.requestPermissions)CapSR.requestPermissions().then(_capBegin).catch(()=>{setMic(false);setStatus('Snap Count needs microphone &amp; speech permission \u2014 allow it in Settings.',true);});
     else _capBegin();
     return;}
-  if(!recog){setStatus('No on-page mic here. Use OS dictation: click the box, then <b>Win + H</b> / <b>double-tap Fn</b>.',true);activeUtterEl().focus();return;}try{clearVoiceUI();activeUtterEl().value='';recog.start();setMic(true);}catch(e){}}
-function stopMic(){if(CapSR){setMic(false);try{CapSR.stop();}catch(e){}if(finishTimer)clearTimeout(finishTimer);finishTimer=setTimeout(()=>{finishTimer=null;finishVoice();},450);return;}if(recog){try{recog.stop();}catch(e){}}setMic(false);if(finishTimer)clearTimeout(finishTimer);finishTimer=setTimeout(()=>{finishTimer=null;finishVoice();},450);}
-$('talk').onclick=()=>listening?stopMic():startMic();
-$('logbtn').onclick=logCurrent;$('hudlHelpOpen').onclick=e=>{e.preventDefault();$('hudlHelp').style.display='block';};$('hudlHelpClose').onclick=()=>{$('hudlHelp').style.display='none';};const _swp=$('statsWrap');if(_swp)_swp.addEventListener('toggle',()=>{if(_swp.open)renderQuickStats();});
-$('utter').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();logCurrent();}});
-document.addEventListener('keydown',e=>{const a=document.activeElement;if(!G()||!G().uploaded)return;const typing=a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA');if(e.code==='Space'&&!typing){e.preventDefault();listening?stopMic():startMic();}else if(e.key==='ArrowDown'&&!typing){e.preventDefault();$('next').click();}else if(e.key==='ArrowUp'&&!typing){e.preventDefault();$('prev').click();}});
+  if(!recog){setStatus('No on-page mic here. Use OS dictation: click the box, then <b>Win + H</b> / <b>double-tap Fn</b>.',true);activeUtterEl().focus();return;}
+  if(micActive())return; /* already running, or already waiting on the prompt */
+  try{clearVoiceUI();activeUtterEl().value='';
+    micStarting=true;setMicLabel('Getting the microphone\u2026','Getting mic\u2026');
+    /* If the browser is still waiting on the coach, say what to click. */
+    if(_micWaitTimer)clearTimeout(_micWaitTimer);
+    _micWaitTimer=setTimeout(()=>{if(micStarting)setMicLabel('Click \u201cAllow\u201d at the top of your browser','Allow the mic');},1200);
+    recog.start();
+  }catch(e){clearMicWait();setMic(false);}}
+function stopMic(){clearMicWait();if(CapSR){setMic(false);try{CapSR.stop();}catch(e){}if(finishTimer)clearTimeout(finishTimer);finishTimer=setTimeout(()=>{finishTimer=null;finishVoice();},450);return;}if(recog){try{recog.stop();}catch(e){}}setMic(false);if(finishTimer)clearTimeout(finishTimer);finishTimer=setTimeout(()=>{finishTimer=null;finishVoice();},450);}
+$('talk').onclick=()=>{noteActivity(false);micActive()?stopMic():startMic();};
+$('logbtn').onclick=()=>{noteActivity();logCurrent();};$('hudlHelpOpen').onclick=e=>{e.preventDefault();$('hudlHelp').style.display='block';};$('hudlHelpClose').onclick=()=>{$('hudlHelp').style.display='none';};const _swp=$('statsWrap');if(_swp)_swp.addEventListener('toggle',()=>{if(_swp.open)renderQuickStats();});
+$('utter').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();noteActivity();logCurrent();}});
+document.addEventListener('keydown',e=>{const a=document.activeElement;if(!G()||!G().uploaded)return;const typing=a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA');if(e.code==='Space'&&!typing){e.preventDefault();noteActivity(false);micActive()?stopMic():startMic();}else if(e.key==='ArrowDown'&&!typing){e.preventDefault();noteActivity();$('next').click();}else if(e.key==='ArrowUp'&&!typing){e.preventDefault();noteActivity();$('prev').click();}});
 function matrix(){const g=G(),m=M();const cols=m.columns.filter(c=>c.name!==UNREC);return{head:cols.map(c=>c.name),body:g.plays.map(r=>cols.map(c=>r[c.name]??''))};}
 function safe(s){return String(s).replace(/[^a-z0-9]+/gi,'_').toLowerCase();}
 $('csv').onclick=async()=>{const g=G();if(!g||!g.plays.length){flash('Nothing to export');return;}if(curSettings().confirmExport&&!confirm('Export Wk'+g.week+' '+g.name+' to CSV?'))return;const {head,body}=matrix();const q=v=>/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v;const csv=[head.map(q).join(','),...body.map(r=>r.map(q).join(','))].join('\n');const fname=`hudl_${active}_wk${g.week}_${safe(g.name)}.csv`;if(DESKTOP&&window.snapcount.exportCsv){const pth=await window.snapcount.exportCsv(fname,csv);if(pth)flash('Saved CSV to disk');return;}const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download=fname;a.click();URL.revokeObjectURL(url);flash('CSV downloaded');};
@@ -1395,7 +1681,17 @@ function idbSet(k,v){return idbReady().then(db=>{if(!db)return false;return new 
 function setSaveStatus(t){const el=$('saveStatus');if(el)el.textContent=t;}
 function serialize(){syncCoach();const cc=JSON.parse(JSON.stringify(coaches));Object.keys(cc).forEach(id=>{const PP=cc[id].P||{};Object.keys(PP).forEach(cat=>{(PP[cat].games||[]).forEach(g=>{if(g.film&&g.film.type==='local')g.film=null;});});});return JSON.stringify({v:2,activeCoach,coaches:cc});}
 function applyState(o){if(!o)return;if(o.coaches&&Object.keys(o.coaches).length){coaches=o.coaches;Object.keys(coaches).forEach(id=>{const c=coaches[id];if(!c.P)c.P=freshP();if(!c.side)c.side='offense';if(!c.active)c.active='off_self';if(!c.lastSub)c.lastSub={offense:'off_self',defense:'def_self'};if(!c.name)c.name='Coach';if(typeof c.tutorialSeen==='undefined')c.tutorialSeen=false;if(!c.settings)c.settings=defaultSettings();else{const d=defaultSettings();for(const k in d)if(typeof c.settings[k]==='undefined')c.settings[k]=d[k];}});activeCoach=(o.activeCoach&&coaches[o.activeCoach])?o.activeCoach:Object.keys(coaches)[0];loadCoach(activeCoach);}else if(o.P){const id=newCoach('Coach 1');const c=coaches[id];c.P=o.P;c.side=o.side||'offense';c.active=o.active||'off_self';c.lastSub=o.lastSub||{offense:'off_self',defense:'def_self'};coaches={};coaches[id]=c;activeCoach=id;loadCoach(id);}}
-async function doSave(){const data=serialize();try{if(DESKTOP)await window.snapcount.save(data);else{await idbSet(LSKEY,data);try{localStorage.setItem(LSKEY,data);}catch(e){}if(fsHandle){try{const wr=await fsHandle.createWritable();await wr.write(data);await wr.close();}catch(e){}}}setSaveStatus(DESKTOP?'Saved to disk \u2713':'Saved \u2713');if(typeof cloudPush==='function')cloudPush(data);if(changedSinceBackup&&(forceBackup||Date.now()-lastBackupAt>BACKUP_INTERVAL)){changedSinceBackup=false;forceBackup=false;makeBackup();}}catch(e){setSaveStatus('Save error');}}
+async function doSave(){const data=serialize();
+  if(acctOn()&&acctSignedIn()){
+    /* Always keep a local copy too, so a server problem can never mean the
+       coach loses the session they just tagged. */
+    try{await idbSet(LSKEY,data);}catch(e){}
+    const r=await acctSave(data);
+    setSaveStatus(r.ok?'Saved \u2713':r.message);
+    if(r.ok&&typeof syncOnSave==='function')syncOnSave();
+    return;
+  }
+  try{if(DESKTOP)await window.snapcount.save(data);else{await idbSet(LSKEY,data);try{localStorage.setItem(LSKEY,data);}catch(e){}if(fsHandle){try{const wr=await fsHandle.createWritable();await wr.write(data);await wr.close();}catch(e){}}}setSaveStatus(DESKTOP?'Saved to disk \u2713':'Saved \u2713');if(typeof syncOnSave==='function')syncOnSave();if(changedSinceBackup&&(forceBackup||Date.now()-lastBackupAt>BACKUP_INTERVAL)){changedSinceBackup=false;forceBackup=false;makeBackup();}}catch(e){setSaveStatus('Save error');}}
 function scheduleSave(){changedSinceBackup=true;setSaveStatus('Saving\u2026');clearTimeout(saveTimer);saveTimer=setTimeout(doSave,600);}
 let lastBackupAt=0,changedSinceBackup=false,forceBackup=false;const BACKUP_INTERVAL=5*60*1000,RINGN=12,RINGKEY='snapcount_backups_v1';
 async function makeBackup(){const data=serialize();try{
@@ -1414,7 +1710,109 @@ async function showBackups(){const panel=$('backupPanel');if(panel.style.display
     row.appendChild(lab);row.appendChild(btn);panel.appendChild(row);});
   panel.style.display='block';}
 
-let freshStart=false;async function bootLoad(){try{let raw=null;if(DESKTOP)raw=await window.snapcount.load();else{raw=await idbGet(LSKEY);if(!raw){try{raw=localStorage.getItem(LSKEY);}catch(e){}if(raw)idbSet(LSKEY,raw);}}if(raw)applyState(JSON.parse(raw));else freshStart=true;}catch(e){}}
+/* ===== accounts (hosted service only) =====================================
+   Everything here stays completely dormant unless the app has been given a
+   server to talk to. With no configuration — a downloaded copy, the browser
+   extension, the desktop app — none of this runs and the app behaves exactly
+   as it always has, saving locally. That is deliberate: adding accounts must
+   not change anything for someone who is just using the tool.
+
+   There is no SDK. The app is one file that also has to run as a browser
+   extension page, where loading an outside script is forbidden, so this talks
+   to the service over plain fetch — the same approach already used for team
+   sync. */
+const ACCT=(function(){try{const c=window.SNAPCOUNT_CONFIG;
+  return (c&&c.url&&c.anonKey)?{url:String(c.url).replace(/\/+$/,''),key:c.anonKey}:null;}catch(e){return null;}})();
+const SESSKEY='snapcount_session_v1';
+let acctSession=null,acctOrg=null,acctBusy=false;
+function acctOn(){return !!ACCT;}
+function acctSignedIn(){return !!(acctSession&&acctSession.access_token);}
+function acctCanWrite(){return !acctOn()||!!(acctOrg&&acctOrg.canWrite);}
+function loadStoredSession(){try{const raw=localStorage.getItem(SESSKEY);acctSession=raw?JSON.parse(raw):null;}catch(e){acctSession=null;}}
+function storeSession(s){acctSession=s;try{if(s)localStorage.setItem(SESSKEY,JSON.stringify(s));else localStorage.removeItem(SESSKEY);}catch(e){}}
+
+/* Turns whatever went wrong into something a coach can act on. Server wording
+   ("invalid_grant", "JWT expired") is never shown. */
+function acctMessage(status,body){
+  const raw=String((body&&(body.msg||body.message||body.error_description||body.error))||'');
+  if(status===0)return 'Can’t reach Snap Count right now. Check your internet and try again.';
+  if(/already registered/i.test(raw))return 'There’s already an account with that email. Try signing in instead.';
+  if(/invalid login|invalid_grant/i.test(raw))return 'That email and password don’t match. Check them and try again.';
+  if(/at least/i.test(raw))return 'Please choose a password with at least 8 characters.';
+  if(/not allowed for this subscription|row-level security/i.test(raw))return 'Your subscription needs attention, so new changes aren’t being saved. Your existing work is safe.';
+  if(status===401||/jwt|token/i.test(raw))return 'You’ve been signed out. Please sign in again.';
+  return 'Something went wrong. Please try again.';
+}
+
+async function acctFetch(path,opts){
+  const o=opts||{};const headers={'Content-Type':'application/json',apikey:ACCT.key};
+  if(o.auth!==false&&acctSession&&acctSession.access_token)headers.Authorization='Bearer '+acctSession.access_token;
+  let res;
+  try{res=await fetch(ACCT.url+path,{method:o.method||'POST',headers,body:o.body?JSON.stringify(o.body):undefined});}
+  catch(e){return {ok:false,status:0,body:null};}
+  let body=null;try{body=await res.json();}catch(e){}
+  return {ok:res.ok,status:res.status,body};
+}
+
+/* One retry after refreshing the session, so a coach mid-session is never
+   dumped back to the sign-in screen just because a token aged out. */
+async function acctRpc(fn,args){
+  let r=await acctFetch('/rest/v1/rpc/'+fn,{body:args||{}});
+  if(r.status===401&&acctSession&&acctSession.refresh_token){
+    const ref=await acctFetch('/auth/v1/token?grant_type=refresh_token',{auth:false,body:{refresh_token:acctSession.refresh_token}});
+    if(ref.ok&&ref.body&&ref.body.access_token){storeSession(ref.body);r=await acctFetch('/rest/v1/rpc/'+fn,{body:args||{}});}
+  }
+  return r;
+}
+
+async function acctSignUp(email,password,teamName,kind){
+  const r=await acctFetch('/auth/v1/signup',{auth:false,body:{email,password}});
+  if(!r.ok)return {ok:false,message:acctMessage(r.status,r.body)};
+  storeSession(r.body);
+  const org=await acctRpc('create_org_for_current_user',{p_name:teamName||'My Team',p_kind:kind||'solo'});
+  if(!org.ok){storeSession(null);return {ok:false,message:acctMessage(org.status,org.body)};}
+  return {ok:true};
+}
+async function acctSignIn(email,password){
+  const r=await acctFetch('/auth/v1/token?grant_type=password',{auth:false,body:{email,password}});
+  if(!r.ok)return {ok:false,message:acctMessage(r.status,r.body)};
+  storeSession(r.body);return {ok:true};
+}
+async function acctSignOut(){
+  try{await acctFetch('/auth/v1/logout',{});}catch(e){}
+  storeSession(null);acctOrg=null;
+  try{localStorage.removeItem(LSKEY);}catch(e){}
+  location.reload();
+}
+async function acctResetPassword(email){
+  await acctFetch('/auth/v1/recover',{auth:false,body:{email}});
+  /* Always the same answer, so this can't be used to discover who has an
+     account. */
+  return {ok:true,message:'If there’s an account for that email, a reset link is on its way.'};
+}
+
+async function acctLoad(){
+  const r=await acctRpc('sc_load');
+  if(!r.ok)return {ok:false,message:acctMessage(r.status,r.body),status:r.status};
+  const v=r.body||{};acctOrg=v.org||null;
+  return {ok:true,data:v.data||null};
+}
+async function acctSave(data){
+  const r=await acctRpc('sc_save',{p_data:JSON.parse(data)});
+  if(!r.ok)return {ok:false,message:acctMessage(r.status,r.body)};
+  return {ok:true};
+}
+
+let freshStart=false;async function bootLoad(){
+  if(acctOn()&&acctSignedIn()){
+    const r=await acctLoad();
+    if(r.ok){if(r.data)applyState(typeof r.data==='string'?JSON.parse(r.data):r.data);else freshStart=true;return;}
+    if(r.status===401){storeSession(null);return;}
+    /* Reachable but unhappy: fall through to the local copy rather than
+       showing an empty app, and say so instead of pretending. */
+    setSaveStatus(r.message);
+  }
+  try{let raw=null;if(DESKTOP)raw=await window.snapcount.load();else{raw=await idbGet(LSKEY);if(!raw){try{raw=localStorage.getItem(LSKEY);}catch(e){}if(raw)idbSet(LSKEY,raw);}}if(raw)applyState(JSON.parse(raw));else freshStart=true;}catch(e){}}
 async function saveToFile(){const data=serialize();if(window.showSaveFilePicker){try{fsHandle=await window.showSaveFilePicker({suggestedName:'snapcount-season.json',types:[{description:'SnapCount',accept:{'application/json':['.json']}}]});const wr=await fsHandle.createWritable();await wr.write(data);await wr.close();flash('Saved to file');setSaveStatus('Saved to file \u2713');return;}catch(e){if(e&&e.name==='AbortError')return;}}const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='snapcount-season.json';a.click();URL.revokeObjectURL(url);flash('Downloaded project file');}
 async function loadFromFile(){if(window.showOpenFilePicker){try{const h=(await window.showOpenFilePicker({types:[{description:'SnapCount',accept:{'application/json':['.json']}}]}))[0];const f=await h.getFile();applyState(JSON.parse(await f.text()));fsHandle=h;refreshAll();flash('Project loaded');return;}catch(e){if(e&&e.name==='AbortError')return;}}$('projFile').click();}
 $('projFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{applyState(JSON.parse(r.result));refreshAll();flash('Project loaded');}catch(err){flash('Could not read project file');}};r.readAsText(f);e.target.value='';};
@@ -1448,7 +1846,56 @@ function showWelcome(){const w=$('welcome');if(w)w.style.display='flex';}
 
 /* ---- per-coach settings ---- */
 function curSettings(){const c=coaches[activeCoach];if(!c)return defaultSettings();if(!c.settings)c.settings=defaultSettings();return c.settings;}
-function applySettings(){const s=curSettings();document.body.classList.toggle('contrast',!!s.contrast);document.body.classList.toggle('theme-day',s.theme==='day');const hf=$('handsfree');if(hf)hf.checked=!!s.handsfree;const tb=$('themeQuick');if(tb)tb.textContent=s.theme==='day'?'\u263e Night':'\u2600 Day';}
+/* When Snap Count is opened from inside the browser extension, the remote is
+   the whole reason it's being used there — so switch it on instead of hiding
+   it behind a settings toggle a coach has no reason to know exists. Without
+   this, everything can be installed correctly and pressing the remote still
+   does nothing at all. An explicit turn-off is remembered and respected. */
+function autoEnableRemote(){
+  try{
+    if(location.protocol!=='chrome-extension:')return false;
+    const c=coaches[activeCoach];if(!c)return false;
+    if(!c.settings)c.settings=defaultSettings();
+    const s=c.settings;
+    if(s.hudlSyncTouched===true||s.hudlSync===true)return false;
+    s.hudlSync=true;return true;
+  }catch(e){return false;}}
+function applySettings(){if(autoEnableRemote()&&typeof scheduleSave==='function')scheduleSave();
+  const s=curSettings();document.body.classList.toggle('contrast',!!s.contrast);document.body.classList.toggle('theme-day',s.theme==='day');const hf=$('handsfree');if(hf)hf.checked=!!s.handsfree;const tb=$('themeQuick');if(tb)tb.textContent=s.theme==='day'?'\u263e Night':'\u2600 Day';updateHudlBadge();}
+
+/* ---- Hudl key-sync bridge: desktop app / browser extension post a message here ---- */
+function hudlSyncEnabled(){try{return !!curSettings().hudlSync;}catch(e){return false;}}
+let _hudlLastSignalAt=0,_hudlConnectedAt=0;
+function updateHudlBadge(){const b=$('hudlSyncBadge');if(!b)return;
+  if(!hudlSyncEnabled()){b.style.display='none';return;}
+  const live=_hudlConnectedAt&&(Date.now()-_hudlConnectedAt<4000);
+  b.style.display='inline-flex';b.className='hsyncbadge '+(live?'live':'waiting');
+  if(_idlePaused){b.className='hsyncbadge waiting';b.innerHTML='<span class="hd"></span>Paused \u2014 no activity';return;}
+  b.innerHTML='<span class="hd"></span>'+(live?'Remote connected':'Remote ready \u2014 press next play to start');}
+setInterval(()=>{if(hudlSyncEnabled())updateHudlBadge();},2000);
+function handleHudlNavSignal(){if(!hudlSyncEnabled())return;
+  noteActivity(false);
+  const now=Date.now();if(now-_hudlLastSignalAt<400)return;_hudlLastSignalAt=now;_hudlConnectedAt=now;updateHudlBadge();
+  if(navScreen!=='work')return;
+  const g=G();if(!g||!g.uploaded||!g.plays.length)return;
+  if(!micAvailable())return;
+  if(micActive()){stopMic();setTimeout(()=>{if(hudlSyncEnabled()&&!micActive())startMic();},700);}
+  else{startMic();}}
+window.addEventListener('message',e=>{const d=e&&e.data;if(d&&d.source==='snapcount-hudl-bridge'&&d.type==='navkey')handleHudlNavSignal(d.key);});
+/* ---- outgoing status: answer "what is Snap Count doing right now?" so the
+   browser extension can show a live status tag on the Hudl page itself —
+   readable even when Hudl is fullscreen and nothing on this page is visible.
+   Deliberately request/response with no timers and no cached copy: the answer
+   is read off the live values at the moment it's asked, so a throttled
+   background tab can never hand back a stale "still recording". ---- */
+function snapcountStatusSnapshot(){
+  let ready=false;try{const g=G();ready=!!(navScreen==='work'&&g&&g.uploaded&&g.plays.length);}catch(e){}
+  let sync=false;try{sync=hudlSyncEnabled();}catch(e){}
+  let mic=false;try{mic=micAvailable();}catch(e){}
+  return {recording:(typeof listening!=='undefined'&&!!listening),paused:!!_idlePaused,syncEnabled:sync,ready:ready,micOk:mic};}
+window.addEventListener('message',e=>{const d=e&&e.data;
+  if(!d||d.source!=='snapcount-bridge'||d.type!=='state-request')return;
+  try{window.postMessage({source:'snapcount-page',type:'state',reqId:d.reqId,state:snapcountStatusSnapshot()},'*');}catch(err){}});
 function toggleTheme(){const s=curSettings();s.theme=(s.theme==='day')?'chalk':'day';applySettings();scheduleSave();}
 function applyDefaultMode(){const s=curSettings();if(s.defaultMode==='off'){side='offense';active=lastSub.offense||'off_self';}else if(s.defaultMode==='def'){side='defense';active=lastSub.defense||'def_self';}}
 function buildSettingsMenu(){const menu=$('settingsMenu');if(!menu||!coaches[activeCoach])return;const s=curSettings();
@@ -1460,15 +1907,17 @@ function buildSettingsMenu(){const menu=$('settingsMenu');if(!menu||!coaches[act
    `<div class="setrow"><span class="lab">Match dataset terms only<small>Listen for your tags, not full sentences</small></span><label class="switch"><input type="checkbox" id="setDO"><span class="sl"></span></label></div>`+
    `<div class="setrow"><span class="lab">Sound-alike matching<small>Snap close words to your tags (Sing\u2192Scene)</small></span><label class="switch"><input type="checkbox" id="setSA"><span class="sl"></span></label></div>`+
    `<div class="setrow"><span class="lab">Lock season structure<small>Protect columns &amp; learned tags from deletes</small></span><label class="switch"><input type="checkbox" id="setLK"><span class="sl"></span></label></div>`+
-   `<details class="advset"><summary>Advanced</summary><div class="setrow"><span class="lab">Cloud parse booster<small>Off = fully offline parsing</small></span><label class="switch"><input type="checkbox" id="setCB"><span class="sl"></span></label></div>`+
+   `<div class="setrow"><span class="lab">Start recording from my remote<small>Pressing next or previous play on your Hudl remote starts and stops recording for you</small></span><label class="switch"><input type="checkbox" id="setHS"><span class="sl"></span></label></div>`+
+   `<details class="advset"><summary>Advanced (most coaches can skip this)</summary><div class="advnote">Voice tagging already works fully offline, right out of the box. These extra options are only for coaches who want to experiment with AI-assisted parsing.</div><div class="setrow"><span class="lab">Cloud parse booster<small>Off = fully offline parsing (default &amp; recommended)</small></span><label class="switch"><input type="checkbox" id="setCB"><span class="sl"></span></label></div>`+
    `<div class="setrow"><span class="lab">AI assistant<small>Understands commands: \u201cjump to play 12\u201d, \u201cchange\u2026 to\u2026\u201d</small></span><label class="switch"><input type="checkbox" id="setAI"><span class="sl"></span></label></div>`+
-   `<div class="setrow" style="flex-direction:column;align-items:stretch"><span class="lab">Claude API key (optional)<small>Needed for AI outside this preview. Stays on this device \u2014 never synced or exported.</small></span><input type="password" id="setKey" placeholder="sk-ant-\u2026" style="margin-top:7px;background:var(--ink);border:1px solid var(--line2);border-radius:7px;color:var(--chalk);font-family:var(--mono);font-size:12px;padding:8px;outline:none"></div></details>`+
+   `<div class="setrow" style="flex-direction:column;align-items:stretch"><span class="lab">Personal AI key (optional)<small>Only needed if you want to run the AI booster on your own account. Stays on this device \u2014 never synced or exported. Leave blank and everything still works.</small></span><input type="password" id="setKey" placeholder="sk-ant-\u2026" style="margin-top:7px;background:var(--ink);border:1px solid var(--line2);border-radius:7px;color:var(--chalk);font-family:var(--mono);font-size:12px;padding:8px;outline:none"></div></details>`+
    `<div class="setrow"><span class="lab">Confirm before export<small>Ask before downloading CSV</small></span><label class="switch"><input type="checkbox" id="setCE"><span class="sl"></span></label></div>`+
    `<div class="setrow"><span class="lab">Daylight mode<small>Light theme for bright sun / projectors</small></span><label class="switch"><input type="checkbox" id="setTH"><span class="sl"></span></label></div>`+
    `<div class="setrow"><span class="lab">Sideline high-contrast<small>Brighter text for glare</small></span><label class="switch"><input type="checkbox" id="setHC"><span class="sl"></span></label></div>`+
    `<button class="replay" id="setReplay">\u21bb Replay tutorial</button>`;
   $('setMode').value=s.defaultMode||'last';$('setHF').checked=!!s.handsfree;$('setDD').checked=s.autoDD!==false;$('setCF').checked=!!s.carryForward;$('setCB').checked=s.cloudBooster!==false;if($('setAI'))$('setAI').checked=s.aiAssist!==false;$('setCE').checked=!!s.confirmExport;$('setHC').checked=!!s.contrast;$('setTH').checked=s.theme==='day';
-  $('setDO').checked=s.datasetOnly!==false;$('setSA').checked=s.soundAlike!==false;$('setLK').checked=s.lockStructure!==false;
+  $('setDO').checked=s.datasetOnly!==false;$('setSA').checked=s.soundAlike!==false;$('setLK').checked=s.lockStructure!==false;$('setHS').checked=!!s.hudlSync;
+  $('setHS').onchange=e=>{s.hudlSync=e.target.checked;s.hudlSyncTouched=true;applySettings();scheduleSave();};
   $('setMode').onchange=e=>{s.defaultMode=e.target.value;scheduleSave();};
   $('setDO').onchange=e=>{s.datasetOnly=e.target.checked;scheduleSave();};
   $('setSA').onchange=e=>{s.soundAlike=e.target.checked;scheduleSave();};
@@ -1488,12 +1937,11 @@ document.addEventListener('click',e=>{const box=$('settingsMenu');if(box&&box.st
 
 /* ---- guided tour ---- */
 const TOUR=[
-  {sel:'#toptabs',title:'Offense or Defense',body:'Start here. Gold is Offense, blue is Defense. The whole app recolors so you always know which side you are tagging \u2014 and your terms never get crossed up.'},
-  {sel:'#subtabs',title:'Four scouting buckets',body:'Self-scout and opponent-scout for each side. Vocabulary stays separate per bucket, so the same alignment can carry your label or theirs without mixing.'},
-  {sel:'#stepper',title:'Two-step flow',body:'Step 1: set the season template once. Step 2: add a game and tag it. This tracker shows where you are in each bucket.'},
+  {sel:'#stepper',title:'Two-step flow',body:'Step 1: set the season template once. Step 2: add a game and tag it. This tracker shows where you are.'},
   {sel:'#mgate',title:'Step 1 \u2014 Template',body:'Upload one full-season Hudl export here. It builds your columns and learns every term for this bucket. You only do this once per bucket \u2014 games reuse it.'},
   {sel:'#games',title:'Step 2 \u2014 Games by week',body:'After the template is set, add games by week here. Each game inherits the template columns and learned terms \u2014 you just upload that week\u2019s export.'},
-  {sel:'.mic',title:'Tag by voice or text',body:'Start talking or type the play the way you call it \u2014 \u201ctrips rt, inside zone, cover 3, gain of 6\u201d, in any order. Objective data is already filled from the export; you only add the scheme. Anything it can\u2019t match drops into UNRECOGNIZED and flags the play.'},
+  {sel:'#viewswitch',title:'Three ways to see your plays',body:'Once a game is loaded: Swipe tags one play at a time (built for talking), Grid shows every play in a table, and Stats shows your tendencies at a glance.'},
+  {sel:'.talkzone',title:'Tag by voice or text',body:'Tap the gold button and talk, or type the play the way you call it \u2014 \u201ctrips rt, inside zone, cover 3, gain of 6\u201d, in any order. Objective data is already filled from the export; you only add the scheme. Anything it can\u2019t match drops into UNRECOGNIZED and flags the play so you can fix it.'},
   {sel:'#csv',title:'Export back to Hudl',body:'When the game is tagged, download a CSV or copy for Excel, then re-import it into Hudl. That\u2019s the whole loop.'},
   {sel:'#coachBtn',title:'Coaches (optional)',body:'Coach profiles are optional. If you just want one profile for the whole team, you can do exactly that and never touch this. Or give each coach their own season, games, terms and settings \u2014 then switch, rename, add, or export them here.'},
   {sel:'#gearBtn',title:'Settings & replay',body:'Each profile has its own settings: default side, hands-free mic, cloud booster on/off, confirm-before-export, and a high-contrast mode for sideline glare. Replay this tour from here anytime.'}
@@ -1501,7 +1949,7 @@ const TOUR=[
 let tourIdx=0,tourActive=false;
 function isVisibleEl(el){if(!el)return false;if(el.offsetParent===null)return false;const r=el.getBoundingClientRect();return r.width>2&&r.height>2;}
 function startTour(){const _gw2=$('gridWrap');if(_gw2)_gw2.open=true;tourIdx=0;tourActive=true;$('tourOverlay').style.display='block';showTourStep();window.addEventListener('resize',positionTour);window.addEventListener('scroll',positionTour,true);}
-function endTour(done){tourActive=false;$('tourOverlay').style.display='none';window.removeEventListener('resize',positionTour);window.removeEventListener('scroll',positionTour,true);if(done&&coaches[activeCoach]&&!coaches[activeCoach].tutorialSeen){coaches[activeCoach].tutorialSeen=true;scheduleSave();}}
+function endTour(done){tourActive=false;$('tourOverlay').style.display='none';window.removeEventListener('resize',positionTour);window.removeEventListener('scroll',positionTour,true);const _tc=coaches[activeCoach];if(_tc&&!_tc.tutorialSeen){_tc.tutorialSeen=true;scheduleSave();}}
 function showTourStep(){const step=TOUR[tourIdx];$('tourTitle').textContent=step.title;$('tourBody').textContent=step.body;$('tourCount').textContent=(tourIdx+1)+' / '+TOUR.length;$('tourBack').style.visibility=tourIdx===0?'hidden':'visible';$('tourNext').textContent=tourIdx===TOUR.length-1?'Done':'Next';
   const el=document.querySelector(step.sel);if(isVisibleEl(el)){el.scrollIntoView({block:'center',behavior:'smooth'});setTimeout(positionTour,200);}else positionTour();}
 function positionTour(){if(!tourActive)return;const step=TOUR[tourIdx];const el=document.querySelector(step.sel);const ring=$('tourRing'),bub=$('tourBubble'),ov=$('tourOverlay');
@@ -1512,9 +1960,11 @@ function positionTour(){if(!tourActive)return;const step=TOUR[tourIdx];const el=
 $('tourNext').onclick=()=>{if(tourIdx>=TOUR.length-1)endTour(true);else{tourIdx++;showTourStep();}};
 $('tourBack').onclick=()=>{if(tourIdx>0){tourIdx--;showTourStep();}};
 $('tourSkip').onclick=()=>endTour(true);
-function maybeShowTour(){const c=coaches[activeCoach];if(c&&!c.tutorialSeen)setTimeout(startTour,350);}
+$('tourOverlay').onclick=e=>{if(e.target&&e.target.id==='tourOverlay')endTour(true);};
+let _tourAutoTried=false;
+function maybeShowTour(){if(_tourAutoTried||tourActive)return;const c=coaches[activeCoach];if(c&&!c.tutorialSeen&&typeof navScreen!=='undefined'&&navScreen==='work'){_tourAutoTried=true;setTimeout(()=>{if(navScreen==='work'&&!tourActive)startTour();},450);}}
 
-const _ws=$('wStart');if(_ws)_ws.onclick=()=>{$('welcome').style.display='none';maybeShowTour();};
+const _ws=$('wStart');if(_ws)_ws.onclick=()=>{$('welcome').style.display='none';};
 const _bg=$('btnGuide');if(_bg)_bg.onclick=()=>goHome();
 /* ===== v5: quick-fill chips, flow helpers, analytics ===== */
 let workView='tag',anScope='season',anBreakCol='',undoStack=[],_bkCount=0;
@@ -1539,7 +1989,16 @@ function carryCols(m){return m.columns.filter(c=>isSubjCol(m,c.name)&&/form|pers
 function applyCarry(idx){const s=curSettings();if(!s.carryForward)return;const g=G(),m=M();if(idx<=0||!g.plays[idx])return;carryCols(m).forEach(cn=>{if(!String(g.plays[idx][cn]||'').trim()){const pv=String(g.plays[idx-1][cn]||'').trim();if(pv)g.plays[idx][cn]=pv;}});}
 
 /* view switch */
-function applyView(){const tv=$('tagview');if(tv)tv.style.display='block';renderTagMode();if(!(typeof swipeOn!=='undefined'&&swipeOn))renderQuickChips();}
+function applyView(){const tv=$('tagview');if(tv)tv.style.display='block';renderTagMode();if(!(typeof swipeOn!=='undefined'&&swipeOn)){renderQuickChips();applyPageView();}}
+let pageView='grid';
+function applyPageView(){const gw=$('gridWrap'),sw=$('statsWrap');if(!gw||!sw)return;
+  gw.classList.add('as-panel');sw.classList.add('as-panel');
+  document.querySelectorAll('#viewswitch .vsw[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===pageView));
+  if(pageView==='stats'){gw.style.display='none';sw.style.display='';sw.open=true;renderQuickStats();}
+  else{sw.style.display='none';gw.style.display='';gw.open=true;}}
+(function(){const vs=$('vswSwipe');if(vs)vs.onclick=()=>openSwipe();
+  const vg=$('vswGrid');if(vg)vg.onclick=()=>{pageView='grid';applyPageView();};
+  const vt=$('vswStats');if(vt)vt.onclick=()=>{pageView='stats';applyPageView();};})();
 
 
 /* quick chips */
@@ -1705,9 +2164,9 @@ let swipeOn=false,swipeAnim='';
 function activeUtterEl(){return (swipeOn&&$('swUtter'))?$('swUtter'):$('utter');}
 function renderTagMode(){const st=$('startTagBar'),gt=$('gridTag'),sv=$('swipeView');if(!gt||!sv)return;if(typeof renderColFilter==='function')renderColFilter();if(swipeOn){document.body.classList.add('swipemode');if(st)st.style.display='none';gt.style.display='none';sv.style.display='flex';renderSwipe();}else{document.body.classList.remove('swipemode');if(st)st.style.display='';gt.style.display='block';sv.style.display='none';}}
 function openSwipe(){const g=G();if(!g||!g.plays.length){flash('Add a game first');return;}swipeOn=true;renderTagMode();pushNav({nav:'swipe',cat:active});}
-function closeSwipe(){const _gw=$('gridWrap');if(_gw)_gw.open=true;if(history.state&&history.state.nav==='swipe'){history.back();}else{swipeOn=false;stopMic();renderTagMode();}}
-function swNext(){const g=G();if(!g)return;const i=swStep(g,M(),g.cursor,1);if(i>=0){swipeAnim='left';g.cursor=i;applyCarry(g.cursor);renderNav();renderObj();renderBody();updateWarn();}}
-function swPrev(){const g=G();if(!g)return;const i=swStep(g,M(),g.cursor,-1);if(i>=0){swipeAnim='right';g.cursor=i;renderNav();renderObj();renderBody();updateWarn();}}
+function closeSwipe(){const _gw=$('gridWrap');if(_gw)_gw.open=true;if(history.state&&history.state.nav==='swipe'){history.back();}else{swipeOn=false;stopMic();renderTagMode();applyPageView();}}
+function swNext(){noteActivity();const g=G();if(!g)return;const i=swStep(g,M(),g.cursor,1);if(i>=0){swipeAnim='left';g.cursor=i;applyCarry(g.cursor);renderNav();renderObj();renderBody();updateWarn();}}
+function swPrev(){noteActivity();const g=G();if(!g)return;const i=swStep(g,M(),g.cursor,-1);if(i>=0){swipeAnim='right';g.cursor=i;renderNav();renderObj();renderBody();updateWarn();}}
 function swField(m,c,p){const name=c.name,val=String(p[name]||''),isNum=!!m.numeric[name],known=(m.known[name]||[]),isPlay=(m.obj.play===name);let ctrl='';
   if(isNum||isPlay||!known.length){ctrl='<input class="swinput" data-col="'+esc(name)+'" value="'+esc(val)+'"'+(isNum?' inputmode="numeric"':'')+'/>';}
   else{const opts=['<option value="">\u2014</option>','<option value="__add">+ Add a new tag\u2026</option>'];let found=false;known.forEach(v=>{const sel=canon(v)===canon(val)?' selected':'';if(sel)found=true;opts.push('<option'+sel+'>'+esc(v)+'</option>');});if(val&&!found)opts.splice(1,0,'<option selected>'+esc(val)+'</option>');opts.push('<option value="__type">\u270e Type just this play\u2026</option>');
@@ -1731,14 +2190,15 @@ function renderSwipe(){const box=$('swipeView');if(!box)return;const g=G(),m=M()
   const me=META[active],gnm=(g.name||g.source||'');const title=me.pre+' \u00b7 '+me.label+(gnm?' \u2014 '+gnm:'');
   let html='<div class="swhead"><div class="swheadrow"><button class="swexit" id="swExit">\u2190 All plays</button><div class="swtitle">'+esc(title)+'</div><div class="swcount">Play <b class="swpop">'+(g.cursor+1)+'</b> / '+n+'</div></div>'+swOdkBar(g,m)+'</div>';
   html+='<div class="swcardwrap"><div class="swcard '+(g.cursor%2?'alt-b':'alt-a')+' '+(swipeAnim==='left'?'swin-l':swipeAnim==='right'?'swin-r':'swin')+'">';
-  html+='<div class="swtalkzone"><button class="swrec'+(listening?' live':'')+'" id="swRec"><span class="dot"></span><span class="swreclbl">'+(listening?'Listening\u2026 tap to stop':'Talk')+'</span></button><div class="swlive" id="swLive"></div><div class="swtypebar"><span class="orlab">or type it</span><div class="swentry"><input id="swUtter" placeholder="Type the play\u2026" autocomplete="off"/><button id="swFill" title="Fill play">&#9166;</button></div></div></div>';
+  html+='<div class="swtalkzone"><button class="swrec'+(listening?' live':'')+(!listening&&!micAvailable()?' novoice':'')+'" id="swRec"><span class="dot"></span><span class="swreclbl">'+(listening?'Listening\u2026 tap to stop':(micAvailable()?'Talk':'Type instead'))+'</span></button><div class="swlive" id="swLive"></div><div class="swtypebar"><span class="orlab">or type it</span><div class="swentry"><input id="swUtter" placeholder="Type the play\u2026" autocomplete="off"/><button id="swFill" title="Fill play">&#9166;</button></div></div><label class="hands"><input type="checkbox" id="swAutoAdv"'+(curSettings().swipeAutoAdvance!==false?' checked':'')+'/> Auto-advance to next card after recording</label></div>';
   const _gc=gameCols(g,m);html+='<div class="swfields">'+_gc.map(c=>swField(m,c,p)).join('')+'</div>';html+=swAddBar(g,m);
   if(p[UNREC]&&String(p[UNREC]).trim())html+=swUnrec(m,p);
   html+='</div></div>';
-  const done=g.plays.filter(x=>isPlayTagged(m,x)).length;
-  html+='<div class="swnav"><button class="swnavbtn" id="swPrev"'+(swStep(g,m,g.cursor,-1)<0?' disabled':'')+'>\u2190 Prev</button><div class="swprog">'+Math.round(100*done/n)+'% tagged'+(p._flag?' \u00b7 \u26a0 needs sorting':'')+'</div><button class="swnavbtn" id="swNext"'+(swStep(g,m,g.cursor,1)<0?' disabled':'')+'>Next \u2192</button></div>';
+  const done=g.plays.filter(x=>isPlayTagged(m,x)).length;const swPct=Math.round(100*done/n);
+  html+='<div class="swnav"><button class="swnavbtn" id="swPrev"'+(swStep(g,m,g.cursor,-1)<0?' disabled':'')+'>\u2190 Prev</button><div class="swprog"><span class="drivefield sm"><i class="df-fill" style="width:'+swPct+'%"></i><b class="df-ball" style="left:'+swPct+'%"></b></span><span class="swprog-t">'+swPct+'% tagged'+(p._flag?' \u00b7 \u26a0 needs sorting':'')+'</span></div><button class="swnavbtn" id="swNext"'+(swStep(g,m,g.cursor,1)<0?' disabled':'')+'>Next \u2192</button></div>';
   box.innerHTML=html;swipeAnim='';
-  $('swExit').onclick=closeSwipe;$('swRec').onclick=()=>listening?stopMic():startMic();$('swFill').onclick=logCurrent;const _ab=$('swAddBtn');if(_ab)_ab.onclick=()=>{_ab.style.display='none';const s=$('swAddSel');s.style.display='';const hh=document.querySelector('.swaddhint');if(hh)hh.style.display='';s.focus();};$('swUtter').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();logCurrent();}});
+  $('swExit').onclick=closeSwipe;$('swRec').onclick=()=>{noteActivity(false);micActive()?stopMic():startMic();};$('swFill').onclick=()=>{noteActivity();logCurrent();};const _ab=$('swAddBtn');if(_ab)_ab.onclick=()=>{_ab.style.display='none';const s=$('swAddSel');s.style.display='';const hh=document.querySelector('.swaddhint');if(hh)hh.style.display='';s.focus();};$('swUtter').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();logCurrent();}});
+  const _saa=$('swAutoAdv');if(_saa)_saa.onchange=e=>{curSettings().swipeAutoAdvance=e.target.checked;scheduleSave();};
   box.querySelectorAll('[data-swodk]').forEach(b=>b.onclick=()=>{const k=b.dataset.swodk;swOdk[k]=!swOdk[k];const g2=G(),m2=M();if(!swMatch(m2,g2.plays[g2.cursor])){const i=swFirst(g2,m2);if(i>=0)g2.cursor=i;}renderNav();renderBody();updateWarn();renderObj();});
   const su=$('swUtter');if(su)su.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();logCurrent();}});
   const pv=$('swPrev');if(pv)pv.onclick=swPrev;const nx=$('swNext');if(nx)nx.onclick=swNext;
@@ -1826,42 +2286,269 @@ const _cOff=$('cardOff');if(_cOff)_cOff.onclick=()=>goSide('offense');
 const _cDef=$('cardDef');if(_cDef)_cDef.onclick=()=>goSide('defense');
 const _sBack=$('subBack');if(_sBack)_sBack.onclick=()=>history.back();
 
-/* ===== v9: real-time cross-device sync (Firebase Realtime DB, no SDK) ===== */
-const SYNCKEY='snapcount_sync_v1',DEVKEY='snapcount_device';
-let syncCfg={enabled:false,url:'',code:''},deviceId='',_es=null,_lastCloud='',_applyingRemote=false,_syncStatus='Off';
-function loadSyncCfg(){try{const r=localStorage.getItem(SYNCKEY);if(r)syncCfg=Object.assign(syncCfg,JSON.parse(r));}catch(e){}try{deviceId=localStorage.getItem(DEVKEY)||'';}catch(e){}if(!deviceId){deviceId='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{localStorage.setItem(DEVKEY,deviceId);}catch(e){}}}
+/* ===== v10: two-coach live sync (Firebase Realtime DB, no SDK) =====
+ * One coach tags film; another watches and fixes tags from their own phone.
+ * Design: every field change becomes a small timestamped "op" pushed to
+ * /snapcount/<code>/ops; a full snapshot lives at /snapcount/<code>/state and
+ * is refreshed only when structure changes (new game, columns, tags). All
+ * devices listen on one SSE stream; the initial event on every (re)connect
+ * carries the whole node, which is the catch-up. Merging is last-write-wins
+ * PER FIELD via per-play _syncTs, so two coaches editing different plays (or
+ * different fields) never clobber each other. The local view state \u2014 cursor,
+ * active game, side, per-coach settings \u2014 is never adopted from remote, and
+ * nothing pops up or re-renders under an active recording. */
+const SYNCKEY='snapcount_sync_v1',DEVKEY='snapcount_device',PENDKEY='snapcount_sync_pending';
+let syncCfg={enabled:false,url:'',code:''},deviceId='',_es=null,_syncStatus='off';
+let _syncShadow={},_seenOps={},_pending=[],_lastStructHash='',_snapTimer=null,_flushing=false,_uidN=0;
+let _syncDeferred=[],_syncNeedsRefresh=false,_statsRerenderAt=0,_esRetryTimer=null;
+const SYNC_TEXT={off:'',connecting:'Connecting\u2026',catchup:'Catching up\u2026',connected:'Connected',receiving:'Live \u2014 tags coming in',reconnecting:'Reconnecting\u2026',offline:'Offline \u2014 saved here, will catch up',blocked:'Sync blocked \u2014 check your database rules',badurl:'That web address doesn\u2019t look right',nosse:'Live sync isn\u2019t supported in this browser'};
+let _ts_last=0;function nowTs(){const t=Date.now();_ts_last=Math.max(_ts_last+1,t);return _ts_last;}
+function loadSyncCfg(){try{const r=localStorage.getItem(SYNCKEY);if(r)syncCfg=Object.assign(syncCfg,JSON.parse(r));}catch(e){}try{deviceId=localStorage.getItem(DEVKEY)||'';}catch(e){}if(!deviceId){deviceId='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{localStorage.setItem(DEVKEY,deviceId);}catch(e){}}try{const p=localStorage.getItem(PENDKEY);if(p)_pending=JSON.parse(p)||[];}catch(e){}}
 function saveSyncCfg(){try{localStorage.setItem(SYNCKEY,JSON.stringify({enabled:syncCfg.enabled,url:syncCfg.url,code:syncCfg.code}));}catch(e){}}
-function cloudRef(){return syncCfg.url.replace(/\/+$/,'')+'/snapcount/'+encodeURIComponent(syncCfg.code)+'.json';}
-function setSyncStatus(t){_syncStatus=t;const s=$('syncStat');if(s)s.textContent=t;const b=$('syncBadge');if(b)b.textContent=(syncCfg.enabled?('\u21c4 '+t):'');}
-async function cloudPush(data){if(!syncCfg.enabled||!syncCfg.url||!syncCfg.code)return;if(data===_lastCloud)return;_lastCloud=data;try{await fetch(cloudRef(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data,ts:Date.now(),device:deviceId})});setSyncStatus('Synced \u2713');}catch(e){setSyncStatus('Offline \u2014 will retry');}}
-function handleCloud(ev){let msg;try{msg=JSON.parse(ev.data);}catch(e){return;}const obj=msg&&msg.data;
-  if(obj===null){cloudPush(serialize());return;}
-  if(!obj||obj.data===undefined||obj.device===deviceId)return;
-  let mine='';try{mine=serialize();}catch(e){}
-  if(obj.data===mine){_lastCloud=obj.data;return;}
-  _lastCloud=obj.data;_applyingRemote=true;
-  try{applyState(JSON.parse(obj.data));if(typeof navScreen!=='undefined'&&navScreen==='work')refreshAll();else renderScreen();flash('Synced from another device');setSyncStatus('Updated \u2713');}catch(e){}
-  _applyingRemote=false;}
-function cloudConnect(){cloudDisconnect();if(!syncCfg.enabled||!syncCfg.url||!syncCfg.code){setSyncStatus('Off');return;}
-  if(typeof EventSource==='undefined'){setSyncStatus('Live sync not supported here');return;}
-  setSyncStatus('Connecting\u2026');
-  try{_es=new EventSource(cloudRef());}catch(e){setSyncStatus('Sync URL looks wrong');return;}
+function syncOn(){return !!(syncCfg.enabled&&syncCfg.url&&syncCfg.code);}
+function teamBase(){return syncCfg.url.replace(/\/+$/,'')+'/snapcount/'+encodeURIComponent(syncCfg.code);}
+function teamRef(){return teamBase()+'.json';}
+function stateRef(){return teamBase()+'/state.json';}
+function opsRef(){return teamBase()+'/ops.json';}
+function setSyncStatus(key){_syncStatus=key;const txt=SYNC_TEXT[key]!==undefined?SYNC_TEXT[key]:key;const s=$('syncStat');if(s)s.textContent=txt||'Off';
+  const b=$('syncBadge');if(!b)return;
+  if(!syncOn()||key==='off'){b.style.display='none';b.textContent='';b.className='';return;}
+  const live=(key==='connected'||key==='receiving');
+  b.className='hsyncbadge '+(live?'live':'waiting');b.style.display='inline-flex';
+  b.innerHTML='<span class="hd"></span>'+esc(txt);}
+/* ---- identity: every play gets a stable uid so edits target the right play on every device ---- */
+function ensureUids(){Object.keys(coaches).forEach(cid=>{const c=coaches[cid];Object.keys(c.P||{}).forEach(cat=>{(c.P[cat].games||[]).forEach(g=>{(g.plays||[]).forEach(p=>{if(!p._uid)p._uid='u'+Date.now().toString(36)+(_uidN++).toString(36)+Math.random().toString(36).slice(2,6);});});});});}
+function gameKey(g){return g.week+'|'+g.name;}
+function playFields(p){const out={};Object.keys(p).forEach(k=>{if(k[0]!=='_')out[k]=p[k];});return out;}
+function buildShadow(){const sh={};Object.keys(coaches).forEach(cid=>{const c=coaches[cid];Object.keys(c.P||{}).forEach(cat=>{(c.P[cat].games||[]).forEach(g=>{const gk=gameKey(g);(g.plays||[]).forEach(p=>{if(p._uid)sh[cid+'|'+cat+'|'+gk+'|'+p._uid]=playFields(p);});});});});_syncShadow=sh;}
+function structHash(){try{return JSON.stringify(Object.keys(coaches).sort().map(cid=>{const c=coaches[cid];return [cid,c.name,Object.keys(c.P||{}).sort().map(cat=>{const P=c.P[cat];return [cat,(P.master.columns||[]).map(x=>x.name),Object.keys(P.master.known||{}).sort().map(k=>k+':'+(P.master.known[k]||[]).length),(P.vocab||'').length,(P.games||[]).map(g=>[g.week,g.name,!!g.uploaded,(g.plays||[]).length])];})];}));}catch(e){return '';}}
+/* ---- outgoing: diff current plays against the shadow, emit ops ---- */
+function persistPending(){try{localStorage.setItem(PENDKEY,JSON.stringify(_pending.slice(-2000)));}catch(e){}}
+function sendOp(op){_pending.push(op);persistPending();flushPending();}
+async function flushPending(){if(_flushing||!syncOn()||!_pending.length)return;_flushing=true;
+  try{while(_pending.length){const op=_pending[0];const r=await fetch(opsRef(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(op)});if(!r.ok)throw new Error('http '+r.status);_pending.shift();persistPending();}
+    if(_syncStatus==='offline')setSyncStatus('connected');
+  }catch(e){setSyncStatus('offline');}
+  _flushing=false;}
+function diffAndEmit(){const stillHere={};Object.keys(coaches).forEach(cid=>{const c=coaches[cid];Object.keys(c.P||{}).forEach(cat=>{(c.P[cat].games||[]).forEach(g=>{const gk=gameKey(g);(g.plays||[]).forEach(p=>{if(!p._uid)return;const key=cid+'|'+cat+'|'+gk+'|'+p._uid;stillHere[key]=1;const entry=_syncShadow[key];
+  if(!entry){_syncShadow[key]=playFields(p);return;} // brand-new play: the snapshot covers it
+  const cols={};Object.keys(entry).forEach(k=>cols[k]=1);Object.keys(p).forEach(k=>{if(k[0]!=='_')cols[k]=1;});
+  Object.keys(cols).forEach(col=>{const cur=String(p[col]??''),old=String(entry[col]??'');if(cur===old)return;
+    const ts=nowTs();(p._syncTs=p._syncTs||{})[col]=ts;entry[col]=p[col];
+    sendOp({cid,cat,gk,uid:p._uid,col,v:cur,ts,d:deviceId});});});});});});
+  // plays that vanished locally -> deletion ops + tombstones so they don't come back
+  Object.keys(_syncShadow).forEach(key=>{if(stillHere[key])return;const parts=key.split('|');if(parts.length<4)return;
+    const [cid,cat]=parts;const uid=parts[parts.length-1];const gk=parts.slice(2,-1).join('|');
+    delete _syncShadow[key];const ts=nowTs();
+    const P=coaches[cid]&&coaches[cid].P&&coaches[cid].P[cat];const g=P&&(P.games||[]).find(x=>gameKey(x)===gk);
+    if(g)(g._tomb=g._tomb||{})[uid]=ts;
+    sendOp({cid,cat,gk,uid,del:1,ts,d:deviceId});});}
+function syncOnSave(){if(!syncOn())return;try{ensureUids();diffAndEmit();const h=structHash();if(h!==_lastStructHash){_lastStructHash=h;scheduleSnapshot();}}catch(e){}}
+function scheduleSnapshot(){clearTimeout(_snapTimer);_snapTimer=setTimeout(pushSnapshot,3500);}
+async function pushSnapshot(){if(!syncOn())return;clearTimeout(_snapTimer);_snapTimer=null;
+  try{const r=await fetch(stateRef(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:serialize(),ts:nowTs(),device:deviceId})});if(!r.ok)throw new Error('http '+r.status);
+    if(_syncStatus==='offline')setSyncStatus('connected');pruneSeenOps();
+  }catch(e){setSyncStatus('offline');}}
+async function pruneSeenOps(){try{const cutoff=Date.now()-5*60*1000;const dead=Object.keys(_seenOps).filter(id=>_seenOps[id]<cutoff).slice(0,400);if(!dead.length)return;
+  const body={};dead.forEach(id=>{body[id]=null;});
+  await fetch(opsRef(),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  dead.forEach(id=>{delete _seenOps[id];});}catch(e){}}
+/* ---- incoming: apply ops without ever disturbing an active recording ---- */
+function findOpTarget(op){const c=coaches[op.cid];const P=c&&c.P&&c.P[op.cat];if(!P)return null;
+  const g=(P.games||[]).find(x=>gameKey(x)===op.gk);if(!g)return null;
+  const idx=(g.plays||[]).findIndex(p=>p._uid===op.uid);return {g,idx,play:idx>=0?g.plays[idx]:null};}
+function opTargetsCurrentPlay(op){if(op.cid!==activeCoach||op.cat!==active)return false;const g=G();if(!g||gameKey(g)!==op.gk)return false;const cur=g.plays[g.cursor];return !!(cur&&cur._uid===op.uid);}
+function applyOp(op){if((typeof listening!=='undefined'&&listening)||(typeof parsing!=='undefined'&&parsing)){if(op.del||opTargetsCurrentPlay(op)){_syncDeferred.push(op);return;}}applyOpNow(op);}
+function applyOpNow(op){const t=findOpTarget(op);if(!t)return;const {g,idx,play}=t;
+  if(op.del){(g._tomb=g._tomb||{})[op.uid]=op.ts;if(idx>=0){g.plays.splice(idx,1);delete _syncShadow[op.cid+'|'+op.cat+'|'+op.gk+'|'+op.uid];if(g.cursor>=g.plays.length)g.cursor=Math.max(0,g.plays.length-1);}syncUiAfterOp(op,g,-1);scheduleSave();return;}
+  if(!play)return;
+  const ts=(play._syncTs&&play._syncTs[op.col])||0;if(op.ts<=ts)return;
+  play[op.col]=op.v;(play._syncTs=play._syncTs||{})[op.col]=op.ts;
+  if(typeof hasUnrec==='function')play._flag=hasUnrec(play);
+  const key=op.cid+'|'+op.cat+'|'+op.gk+'|'+op.uid;if(_syncShadow[key])_syncShadow[key][op.col]=op.v;else _syncShadow[key]=playFields(play);
+  syncUiAfterOp(op,g,idx);scheduleSave();}
+function syncUiAfterOp(op,g,idx){if(op.cid!==activeCoach||op.cat!==active)return;const cur=G();if(!cur||cur!==g)return;
+  const safe=!((typeof listening!=='undefined'&&listening)||(typeof parsing!=='undefined'&&parsing));
+  if(typeof swipeOn!=='undefined'&&swipeOn){if(idx===g.cursor&&safe&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))renderSwipe();return;}
+  if(op.del){if(safe&&!(document.activeElement&&document.activeElement.tagName==='INPUT')){renderBody();renderNav();renderObj();updateWarn();}else _syncNeedsRefresh=true;return;}
+  document.querySelectorAll('#body input[data-c]').forEach(inp=>{if(+inp.dataset.ri===idx&&inp.dataset.c===op.col&&inp!==document.activeElement){inp.value=op.v;const td=inp.closest('td');if(td){td.classList.remove('cellsync');void td.offsetWidth;td.classList.add('cellsync');}}});
+  if(idx===g.cursor&&safe){renderObj();updateWarn();}
+  renderNav();updateDriveBars();
+  if(typeof pageView!=='undefined'&&pageView==='stats'&&Date.now()-_statsRerenderAt>1200){_statsRerenderAt=Date.now();renderQuickStats();}}
+setInterval(()=>{const busy=(typeof listening!=='undefined'&&listening)||(typeof parsing!=='undefined'&&parsing);if(busy)return;
+  if(_syncDeferred.length){const q=_syncDeferred.splice(0);q.forEach(applyOpNow);}
+  if(_syncNeedsRefresh&&!(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName))){_syncNeedsRefresh=false;if(navScreen==='work')refreshAll();else renderScreen();}},900);
+function applyRemoteOps(map){const ids=Object.keys(map||{}).filter(id=>map[id]&&!_seenOps[id]);
+  ids.sort((a,b)=>(map[a].ts||0)-(map[b].ts||0));
+  let any=false;ids.forEach(id=>{const op=map[id];_seenOps[id]=op.ts||1;if(op.d!==deviceId){applyOp(op);any=true;}});
+  return any;}
+/* ---- snapshot merge: adopt remote structure, keep every newer local field and ALL local view state ---- */
+function coachHasData(c){return Object.keys(c.P||{}).some(cat=>{const P=c.P[cat];return (P.master&&P.master.uploaded)||(P.games||[]).length;});}
+function mergeRemoteState(remote){if(!remote||!remote.coaches)return;ensureUids();
+  const localHadData=Object.keys(coaches).some(cid=>coachHasData(coaches[cid]));
+  const merged=remote.coaches;
+  Object.keys(merged).forEach(cid=>{const rc=merged[cid],lc=coaches[cid];if(!rc.P)rc.P=freshP();if(!lc)return;
+    rc.side=lc.side;rc.active=lc.active;rc.lastSub=lc.lastSub;rc.settings=lc.settings;rc.tutorialSeen=lc.tutorialSeen;
+    Object.keys(rc.P).forEach(cat=>{const rcat=rc.P[cat],lcat=lc.P&&lc.P[cat];if(!lcat)return;
+      rcat.ag=lcat.ag;
+      (rcat.games||[]).forEach(rg=>{const lg=(lcat.games||[]).find(x=>x.week===rg.week&&x.name===rg.name);if(!lg)return;
+        rg.cursor=lg.cursor;rg._tomb=Object.assign({},lg._tomb,rg._tomb);
+        const rPlays=rg.plays||[],lPlays=lg.plays||[];
+        for(let i=0;i<rPlays.length;i++){const rp=rPlays[i];let lp=null;
+          if(rp._uid)lp=lPlays.find(x=>x._uid===rp._uid)||null;
+          if(!lp&&lPlays[i]&&(!lPlays[i]._uid||!rp._uid))lp=lPlays[i];
+          if(!lp)continue;
+          if(!rp._uid&&lp._uid)rp._uid=lp._uid;
+          const lts=lp._syncTs||{},rts=rp._syncTs||{};
+          const cols={};Object.keys(lp).forEach(k=>{if(k[0]!=='_')cols[k]=1;});Object.keys(rp).forEach(k=>{if(k[0]!=='_')cols[k]=1;});
+          Object.keys(cols).forEach(col=>{if((lts[col]||0)>(rts[col]||0)){rp[col]=lp[col];(rp._syncTs=rp._syncTs||{})[col]=lts[col];}});
+          if(typeof hasUnrec==='function')rp._flag=hasUnrec(rp);}
+        const tomb=rg._tomb||{};
+        for(let i=rPlays.length-1;i>=0;i--){if(rPlays[i]._uid&&tomb[rPlays[i]._uid])rPlays.splice(i,1);}
+        const rU={};rPlays.forEach(p=>{if(p._uid)rU[p._uid]=1;});
+        lPlays.forEach((lp,i)=>{if(lp._uid&&!rU[lp._uid]&&!tomb[lp._uid]&&i>=rPlays.length)rPlays.push(lp);});
+        if(rg.cursor>=rPlays.length)rg.cursor=Math.max(0,rPlays.length-1);});
+      (lcat.games||[]).forEach(lg=>{if(!(rcat.games||[]).some(x=>x.week===lg.week&&x.name===lg.name))rcat.games.push(lg);});
+      if(rcat.ag>=(rcat.games||[]).length)rcat.ag=(rcat.games||[]).length-1;});});
+  Object.keys(coaches).forEach(cid=>{if(!merged[cid]){if(coachHasData(coaches[cid])||localHadData)merged[cid]=coaches[cid];}});
+  const keepActive=(localHadData&&merged[activeCoach])?activeCoach:((remote.activeCoach&&merged[remote.activeCoach])?remote.activeCoach:(merged[activeCoach]?activeCoach:Object.keys(merged)[0]));
+  coaches=merged;loadCoach(keepActive);
+  _lastStructHash=structHash();
+  const busy=(typeof listening!=='undefined'&&listening)||(typeof parsing!=='undefined'&&parsing);
+  if(busy||(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)))_syncNeedsRefresh=true;
+  else if(navScreen==='work')refreshAll();else renderScreen();
+  scheduleSave();}
+/* ---- the one SSE stream: first event on every (re)connect is the catch-up ---- */
+function handleCloud(ev){let msg;try{msg=JSON.parse(ev.data);}catch(e){return;}if(!msg||typeof msg.path!=='string')return;
+  const path=msg.path,data=msg.data;
+  try{
+  if(path==='/'){
+    if(data===null){ensureUids();buildShadow();_lastStructHash=structHash();pushSnapshot();setSyncStatus('connected');return;}
+    if(typeof data.data==='string'){if(data.device!==deviceId){try{mergeRemoteState(JSON.parse(data.data));}catch(e){}}ensureUids();buildShadow();_lastStructHash=structHash();pushSnapshot();setSyncStatus('connected');return;}
+    setSyncStatus('catchup');
+    const st=data.state;
+    if(st&&typeof st.data==='string'&&st.device!==deviceId){try{mergeRemoteState(JSON.parse(st.data));}catch(e){}}
+    ensureUids();buildShadow();_lastStructHash=structHash();
+    if(data.ops)applyRemoteOps(data.ops);
+    if(!st)pushSnapshot();
+    flushPending();setSyncStatus('connected');return;}
+  if(path.indexOf('/ops/')===0){const id=path.slice(5);if(!id||id.indexOf('/')>=0)return;
+    if(data===null){delete _seenOps[id];return;}
+    if(_seenOps[id])return;_seenOps[id]=data.ts||1;
+    if(data.d!==deviceId){applyOp(data);setSyncStatus('receiving');}
+    return;}
+  if(path==='/ops'){if(data){Object.keys(data).forEach(id=>{if(data[id]===null)delete _seenOps[id];});const live={};Object.keys(data).forEach(id=>{if(data[id])live[id]=data[id];});if(applyRemoteOps(live))setSyncStatus('receiving');}return;}
+  if(path==='/state'){if(data&&typeof data.data==='string'&&data.device!==deviceId){try{mergeRemoteState(JSON.parse(data.data));ensureUids();buildShadow();}catch(e){}}return;}
+  }catch(e){}}
+function cloudConnect(){cloudDisconnect();if(!syncOn()){setSyncStatus('off');return;}
+  if(typeof EventSource==='undefined'){setSyncStatus('nosse');return;}
+  setSyncStatus('connecting');
+  try{_es=new EventSource(teamRef());}catch(e){setSyncStatus('badurl');return;}
   _es.addEventListener('put',handleCloud);_es.addEventListener('patch',handleCloud);
-  _es.onopen=()=>setSyncStatus('Connected \u2713');
-  _es.onerror=()=>setSyncStatus('Reconnecting\u2026');}
-function cloudDisconnect(){if(_es){try{_es.close();}catch(e){}_es=null;}}
+  _es.addEventListener('cancel',()=>setSyncStatus('blocked'));
+  _es.addEventListener('auth_revoked',()=>{setSyncStatus('reconnecting');cloudConnect();});
+  _es.onerror=()=>{setSyncStatus('reconnecting');
+    if(_es&&_es.readyState===2){clearTimeout(_esRetryTimer);_esRetryTimer=setTimeout(cloudConnect,6000);}};}
+function cloudDisconnect(){if(_es){try{_es.close();}catch(e){}_es=null;}clearTimeout(_esRetryTimer);}
+window.addEventListener('online',()=>{if(syncOn()){flushPending();if(!_es||_es.readyState===2)cloudConnect();}});
 function renderSyncPanel(){const p=$('syncPanel');if(!p)return;const c=syncCfg;
-  p.innerHTML='<div class="srow"><label>Realtime Database URL</label><input id="syncUrl" type="text" placeholder="https://yourproject-default-rtdb.firebaseio.com" value="'+esc(c.url||'')+'"/></div>'
-   +'<div class="srow"><label>Sync code (shared secret across your devices)</label><input id="syncCode" type="text" placeholder="e.g. eagles-2026-x7k9" value="'+esc(c.code||'')+'"/></div>'
-   +'<div class="srow chk"><label><input type="checkbox" id="syncEnable" '+(c.enabled?'checked':'')+'/> Keep this device in sync in real time</label></div>'
+  p.innerHTML='<div class="srow"><label>Database web address (from Firebase)</label><input id="syncUrl" type="text" placeholder="https://yourteam-default-rtdb.firebaseio.com" value="'+esc(c.url||'')+'"/></div>'
+   +'<div class="srow"><label>Team code \u2014 like a shared password</label><input id="syncCode" type="text" placeholder="e.g. eagles-2026-x7k9" value="'+esc(c.code||'')+'"/></div>'
+   +'<div class="srow chk"><label><input type="checkbox" id="syncEnable" '+(c.enabled?'checked':'')+'/> Turn on live team sync on this device</label></div>'
    +'<div class="sbtns"><button id="syncSave">Save &amp; connect</button><button id="syncOff">Turn off</button></div>'
-   +'<div class="sstat" id="syncStat">'+esc(_syncStatus||'Off')+'</div>'
-   +'<div class="snote">Tag on your phone, laptop or the desktop app \u2014 every device on the same URL + code updates live. One-time setup: create a free Firebase project, add a <b>Realtime Database</b>, set its Rules to test mode, and paste the database URL above. Treat the sync code like a password: anyone with the URL and code can read this data, so lock down the rules before sharing it widely.</div>';
-  $('syncSave').onclick=()=>{syncCfg.url=$('syncUrl').value.trim();syncCfg.code=$('syncCode').value.trim();syncCfg.enabled=$('syncEnable').checked;saveSyncCfg();_lastCloud='';cloudConnect();if(syncCfg.enabled&&syncCfg.url&&syncCfg.code)cloudPush(serialize());renderSyncPanel();};
-  $('syncOff').onclick=()=>{syncCfg.enabled=false;saveSyncCfg();cloudDisconnect();setSyncStatus('Off');renderSyncPanel();};}
+   +'<div class="sstat" id="syncStat">'+esc(SYNC_TEXT[_syncStatus]||'Off')+'</div>'
+   +'<div class="snote">Every phone or computer with this address and team code shares one live copy of your tags \u2014 one coach can tag film while another watches the tags come in and fixes any of them from their own phone, without interrupting. If the Wi-Fi drops, keep working: changes are saved on each device and catch up on their own. One-time setup: create a free Firebase project, add a <b>Realtime Database</b>, set its rules to test mode, and paste the database web address above. Treat the team code like a password \u2014 anyone who has both can see and change your tags.</div>';
+  $('syncSave').onclick=()=>{syncCfg.url=$('syncUrl').value.trim();syncCfg.code=$('syncCode').value.trim();syncCfg.enabled=$('syncEnable').checked;saveSyncCfg();ensureUids();buildShadow();_lastStructHash='';_seenOps={};cloudConnect();renderSyncPanel();};
+  $('syncOff').onclick=()=>{syncCfg.enabled=false;saveSyncCfg();cloudDisconnect();setSyncStatus('off');renderSyncPanel();};}
 function showSyncPanel(){const p=$('syncPanel');if(!p)return;if(p.style.display==='block'){p.style.display='none';return;}renderSyncPanel();p.style.display='block';}
 const _bsync=$('btnSync');if(_bsync)_bsync.onclick=showSyncPanel;
 
-bootLoad().then(()=>{applyDefaultMode();applySettings();navScreen='home';applyAccent('offense');renderScreen();try{history.replaceState({nav:'home'},'');}catch(e){}setSaveStatus(DESKTOP?'Auto-saving to disk':'Auto-saving in this browser');loadSyncCfg();if(syncCfg.enabled&&syncCfg.url&&syncCfg.code)cloudConnect();if(freshStart)showWelcome();});
+/* ---- sign-in screen ---- */
+let authMode='in';
+function authShow(msg,good){const m=$('authMsg');if(!m)return;
+  if(!msg){m.style.display='none';m.textContent='';return;}
+  m.textContent=msg;m.className='authmsg'+(good?' good':'');m.style.display='block';}
+function authRender(){
+  const isNew=authMode==='new';
+  $('authTag').textContent=isNew?'Create your account to get started.':'Sign in to pick up where you left off.';
+  $('authNewFields').style.display=isNew?'block':'none';
+  $('authGo').textContent=isNew?'Create account':'Sign in';
+  $('authSwitch').textContent=isNew?'I already have an account':'Create an account';
+  $('authPass').setAttribute('autocomplete',isNew?'new-password':'current-password');
+  authShow('');}
+function showAuthScreen(){const el=$('authScreen');if(el){el.style.display='flex';authRender();}}
+function hideAuthScreen(){const el=$('authScreen');if(el)el.style.display='none';}
+
+async function authSubmit(){
+  if(acctBusy)return;
+  const email=($('authEmail').value||'').trim();
+  const pass=$('authPass').value||'';
+  if(!email||!pass){authShow('Please fill in your email and password.');return;}
+  acctBusy=true;$('authGo').disabled=true;authShow('');
+  const prev=$('authGo').textContent;$('authGo').textContent='Just a moment…';
+  try{
+    const r=authMode==='new'
+      ? await acctSignUp(email,pass,($('authTeam').value||'').trim(),$('authKind').value)
+      : await acctSignIn(email,pass);
+    if(!r.ok){authShow(r.message);return;}
+    hideAuthScreen();
+    await startApp();
+  }finally{acctBusy=false;$('authGo').disabled=false;$('authGo').textContent=prev;}
+}
+
+/* Wired defensively: these controls only exist in the hosted build, and the
+   same file also runs with no account layer at all. */
+(function(){
+  const go=$('authGo');if(!go)return;
+  go.onclick=authSubmit;
+  const submitOnEnter=e=>{if(e.key==='Enter'){e.preventDefault();authSubmit();}};
+  $('authEmail').addEventListener('keydown',submitOnEnter);
+  $('authPass').addEventListener('keydown',submitOnEnter);
+  $('authSwitch').onclick=()=>{authMode=(authMode==='new')?'in':'new';authRender();};
+  $('authForgot').onclick=async()=>{
+    const email=($('authEmail').value||'').trim();
+    if(!email){authShow('Enter your email above first, then tap Forgot password.');return;}
+    const r=await acctResetPassword(email);authShow(r.message,true);};
+})();
+
+/* A lapsed subscription is stated plainly and permanently, rather than only
+   appearing at the moment a save fails. Reading and exporting still work. */
+function updateSubBanner(){
+  let b=$('subBanner');
+  if(!acctOn()||!acctSignedIn()||acctCanWrite()){if(b)b.style.display='none';return;}
+  if(!b){const bar=document.querySelector('.databar');if(!bar)return;
+    b=document.createElement('div');b.id='subBanner';b.className='subbanner';
+    bar.parentNode.insertBefore(b,bar.nextSibling);}
+  const st=acctOrg&&acctOrg.status;
+  b.textContent=(st==='past_due')
+    ? 'There’s a problem with your payment, so new changes aren’t being saved. Everything you’ve already tagged is safe and can still be exported.'
+    : 'Your subscription has ended, so new changes aren’t being saved. Everything you’ve already tagged is safe and can still be exported.';
+  b.style.display='block';}
+
+/* The original boot sequence, unchanged, now reachable either straight away
+   (no account layer) or after signing in. */
+async function startApp(){
+  await bootLoad();
+  applyDefaultMode();applySettings();navScreen='home';applyAccent('offense');renderScreen();
+  try{history.replaceState({nav:'home'},'');}catch(e){}
+  setSaveStatus(acctOn()?'Saved to your account':(DESKTOP?'Auto-saving to disk':'Auto-saving in this browser'));
+  updateSubBanner();
+  loadSyncCfg();
+  if(syncOn()){ensureUids();buildShadow();_lastStructHash=structHash();cloudConnect();}
+  if(freshStart)showWelcome();
+}
+
+/* With no service configured this is the same start it has always been. */
+if(!acctOn()){startApp();}
+else{
+  loadStoredSession();
+  if(acctSignedIn()){
+    /* Returning coach: no sign-in screen, straight back to work. If the saved
+       session turns out to be stale, acctLoad clears it and we ask again. */
+    startApp().then(()=>{if(!acctSignedIn()){hideAuthScreen();showAuthScreen();}});
+  }else{showAuthScreen();}
+}
 
 </script>
+</body>
+</html>
