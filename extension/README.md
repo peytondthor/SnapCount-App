@@ -6,7 +6,7 @@ A Manifest V3 Chrome/Edge extension. Watches for configured "next/prev play" key
 
 - `content-hudl.js` runs only on `hudl.com` pages. It tracks the full combination of keys held together during each press (not just one key — see "Programming a real Hudl remote" below) and, on release, checks it against your configured Next/Previous combination. Never calls `preventDefault`, so Hudl always gets the keys normally — this only observes. It also ignores anything held longer than `hudlTapMaxMs` (550ms by default), since Hudl uses the same keys for fast-forward/rewind when held.
 - `background.js` is the service worker. It relays a matched signal to every other open tab, and relays calibration messages between the Hudl tab and the calibration page.
-- `content-bridge.js` runs on the Snap Count tab (by default: `file://` pages and `http://localhost/*` — see below) and turns the relayed message into a `window.postMessage`, which is exactly what the bridge code already built into `SnapCount-Browser 07:16.html` is listening for.
+- `content-bridge.js` runs on the Snap Count website (see "Hosting Snap Count as a website" below) and turns the relayed message into a `window.postMessage`, which is exactly what the bridge code already built into `SnapCount-Browser 07:16.html` is listening for.
 - `popup.html`/`popup.js` let you set a single key manually for each direction, and show a live "receiving signal" indicator.
 - **Status tag on the Hudl page.** `content-hudl.js` also draws a small always-visible tag in the top-right corner of hudl.com showing two things in plain words: **Connected / Not connected** (is Snap Count open and listening) and **Recording / Not recording**. It lives on the Hudl page itself because that's the only surface still visible when film is playing fullscreen — Chrome hides its own toolbar (and every extension icon) in fullscreen, and the Snap Count tab isn't on screen either. It's `pointer-events:none` and inside a shadow root, so it can't swallow a click meant for Hudl and can't be restyled by Hudl's CSS. It also moves itself inside whatever element goes fullscreen, and re-adds itself if Hudl's single-page navigation wipes it out. If Hudl sync is switched off inside Snap Count it says **Hudl sync off** rather than "Connected", since a remote press wouldn't do anything in that state.
   - The status is **pulled fresh on demand** (Hudl tab → service worker → Snap Count tab → back), never cached or timestamped. That's deliberate: a pushed heartbeat from the Snap Count tab would stop arriving exactly when it matters, because Chrome throttles timers in hidden tabs down to about once a minute, and that tab *is* hidden whenever film is fullscreen. Pulling also means this indicator can't inherit the stale-timestamp problem the popup's old status had.
@@ -48,12 +48,6 @@ That's the whole install. A **Getting started** page opens by itself and ticks
 off each remaining step as it happens, so nobody has to guess whether something
 worked. Everything else — turning the remote on, connecting Snap Count, reviving
 film tabs that were already open — happens without being asked for.
-
-## Once Snap Count is actually deployed somewhere
-
-Right now the bridge only activates on `file://` pages and `localhost`, because that's all that exists today. Once the app is hosted at a real domain, add it to two places and reload the extension:
-
-- `manifest.json` → `host_permissions` and the second `content_scripts` block's `matches`.
 
 ## Limitations, plainly
 
